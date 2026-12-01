@@ -14,7 +14,7 @@ services:
       - /run
 
   web:
-    image: ghcr.io/madutxo/onionator:0.1.9@sha256:0a6cc16223bab0eee181a0cd040945cd8ac7992faceb6155d8289308a8318a44
+    image: ghcr.io/madutxo/onionator:0.1.10@sha256:52874e683f1a81e8d23267dc8546918027b4506ca74010c501e6d826ca706563
     user: "1000:1000"
     init: true
     restart: on-failure
