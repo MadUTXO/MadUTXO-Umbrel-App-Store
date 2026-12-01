@@ -10,10 +10,12 @@ on:
       - 'madutxo-routstrd/**'
       - 'madutxo-rustdesk-server/**'
       - 'madutxo-onionator/**'
+      - 'madutxo-nutshell/**'
       - 'madutxo-liquid-electrs/Dockerfile'
       - '.github/workflows/**'
       - 'scripts/lint.sh'
       - 'scripts/verify-digest.sh'
+      - 'scripts/check-scan-target.sh'
       - '.github/workflows/lint.yml'
   pull_request:
     paths:
@@ -23,10 +25,12 @@ on:
       - 'madutxo-routstrd/**'
       - 'madutxo-rustdesk-server/**'
       - 'madutxo-onionator/**'
+      - 'madutxo-nutshell/**'
       - 'madutxo-liquid-electrs/Dockerfile'
       - '.github/workflows/**'
       - 'scripts/lint.sh'
       - 'scripts/verify-digest.sh'
+      - 'scripts/check-scan-target.sh'
 
 concurrency:
   group: lint-${{ github.ref }}
@@ -74,3 +78,6 @@ jobs:
           yq eval 'del(.services.app_proxy)' madutxo-onionator/docker-compose.yml > /tmp/compose.onionator.yml
           APP_DATA_DIR=/tmp docker compose -f /tmp/compose.onionator.yml config >/dev/null
           echo "onionator compose valid"
+          yq eval 'del(.services.app_proxy)' madutxo-nutshell/docker-compose.yml > /tmp/compose.nutshell.yml
+          APP_DATA_DIR=/tmp APP_LIGHTNING_NODE_DATA_DIR=/tmp/lnd APP_LIGHTNING_NODE_IP=10.21.21.9 APP_LIGHTNING_NODE_GRPC_PORT=10009 APP_LIGHTNING_NODE_REST_PORT=8080 DEVICE_DOMAIN_NAME=umbrel.local APP_BITCOIN_NETWORK=mainnet docker compose -f /tmp/compose.nutshell.yml config >/dev/null
+          echo "nutshell compose valid"

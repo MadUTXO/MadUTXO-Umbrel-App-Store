@@ -8,6 +8,10 @@ ONIONATOR_COMPOSE="$ROOT/madutxo-onionator/docker-compose.yml"
 ONIONATOR_APP="$ROOT/madutxo-onionator/umbrel-app.yml"
 ONIONATOR_IMAGE=$(grep -E "image: ghcr.io/madutxo/onionator:" "$ONIONATOR_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
 ONIONATOR_BASE=$(grep -E '^FROM golang:' "$ROOT/madutxo-onionator/Dockerfile" | head -n1 | awk '{print $2}' | tr -d '"')
+NUTSHELL_COMPOSE="$ROOT/madutxo-nutshell/docker-compose.yml"
+NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
+NUTSHELL_IMAGE=$(grep -E "image: cashubtc/nutshell:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
+NUTSHELL_BAKERY_IMAGE=$(grep -E "image: lightninglabs/lnd:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
 
 echo "Verifying digest pin for madutxo-liquid-electrs..."
 
@@ -77,6 +81,8 @@ verify_all_manifests() {
     "$ROUTSTRD_IMAGE" \
     "$ONIONATOR_IMAGE" \
     "$ONIONATOR_BASE" \
+    "$NUTSHELL_IMAGE" \
+    "$NUTSHELL_BAKERY_IMAGE" \
     "$RUSTDESK_IMAGE"; do
     echo "Checking manifest: $vm_image"
     vm_rc=0
@@ -207,6 +213,28 @@ case "$ONIONATOR_BASE" in
   *@sha256:* ) echo "✓ onionator build base pinned" ;;
   *) echo "FAIL: onionator build base not pinned with @sha256:"; exit 1 ;;
 esac
+
+echo "--- nutshell digest ---"
+echo "nutshell image: $NUTSHELL_IMAGE"
+case "$NUTSHELL_IMAGE" in
+  *@sha256:* ) echo "✓ nutshell image pinned" ;;
+  *) echo "FAIL: nutshell image not pinned with @sha256:"; exit 1 ;;
+esac
+if echo "$NUTSHELL_IMAGE" | grep -q ":latest"; then echo "FAIL: nutshell image uses latest"; exit 1; fi
+echo "✓ nutshell image not latest"
+NUTSHELL_VERSION=$(grep -E '^version: "' "$NUTSHELL_APP" | head -n1 | cut -d'"' -f2)
+NUTSHELL_IMAGE_TAG=$(echo "$NUTSHELL_IMAGE" | sed -n 's/.*nutshell:\(.*\)@.*/\1/p')
+echo "nutshell app version: $NUTSHELL_VERSION"
+echo "nutshell image tag: $NUTSHELL_IMAGE_TAG"
+if [ "$NUTSHELL_VERSION" != "$NUTSHELL_IMAGE_TAG" ]; then echo "FAIL: nutshell app version and image tag differ"; exit 1; fi
+echo "✓ nutshell version matches image tag"
+echo "nutshell bakery image: $NUTSHELL_BAKERY_IMAGE"
+case "$NUTSHELL_BAKERY_IMAGE" in
+  *@sha256:* ) echo "✓ nutshell bakery image pinned" ;;
+  *) echo "FAIL: nutshell bakery image not pinned with @sha256:"; exit 1 ;;
+esac
+if echo "$NUTSHELL_BAKERY_IMAGE" | grep -q ":latest"; then echo "FAIL: nutshell bakery image uses latest"; exit 1; fi
+echo "✓ nutshell bakery image not latest"
 
 echo "--- rustdesk-server digest ---"
 RUSTDESK_COMPOSE="$ROOT/madutxo-rustdesk-server/docker-compose.yml"

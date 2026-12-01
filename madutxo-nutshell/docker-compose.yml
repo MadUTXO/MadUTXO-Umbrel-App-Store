@@ -1,0 +1,114 @@
+services:
+  app_proxy:
+    environment:
+      APP_HOST: madutxo-nutshell_mint_1
+      APP_PORT: 3338
+      # Wallets must reach the Cashu API without the Umbrel login. The landing
+      # page is public so a visitor can see the mint identity and limits.
+      # /docs, /openapi.json and every other path stay behind the login.
+      PROXY_AUTH_ADD: "true"
+      PROXY_AUTH_WHITELIST: "/v1/*,/"
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+      - /run
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  macaroon_bakery:
+    image: lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9
+    user: "1000:1000"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 128m
+    pids_limit: 64
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    extra_hosts:
+      - "${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_IP}"
+    volumes:
+      - ${APP_LIGHTNING_NODE_DATA_DIR}:/lnd:ro
+      - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/hooks/bakery.sh:/bakery.sh:ro
+    environment:
+      - HOME=/data
+      - APP_BITCOIN_NETWORK=${APP_BITCOIN_NETWORK}
+      - DEVICE_DOMAIN_NAME=${DEVICE_DOMAIN_NAME}
+      - APP_LIGHTNING_NODE_GRPC_PORT=${APP_LIGHTNING_NODE_GRPC_PORT}
+    entrypoint:
+      - /bin/sh
+      - /bakery.sh
+
+  mint:
+    image: cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m
+      - /run:size=16m
+    mem_limit: 512m
+    pids_limit: 256
+    expose:
+      - "3338"
+    extra_hosts:
+      - "${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_IP}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:3338/v1/info >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      macaroon_bakery:
+        condition: service_completed_successfully
+    entrypoint:
+      - /bin/sh
+      - /entrypoint.sh
+    working_dir: /app
+    volumes:
+      - ${APP_DATA_DIR}/data:/data
+      - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
+      - ${APP_DATA_DIR}/hooks/entrypoint.sh:/entrypoint.sh:ro
+    environment:
+      - TZ=${TZ:-UTC}
+      - HOME=/data
+      - CASHU_DIR=/data/.cashu
+      - PYTHONDONTWRITEBYTECODE=1
+      - MINT_LISTEN_HOST=0.0.0.0
+      - MINT_LISTEN_PORT=3338
+      - MINT_DATABASE=/data/mint
+      - MINT_BACKEND_BOLT11_SAT=LndRestWallet
+      - MINT_LND_REST_ENDPOINT=https://${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_REST_PORT}
+      - MINT_LND_REST_CERT=/lnd/tls.cert
+      - MINT_LND_REST_MACAROON=/data/mint.macaroon
+      - MINT_LND_REST_CERT_VERIFY=TRUE
+      - MINT_RATE_LIMIT_PROXY_TRUST=TRUE
+      - MINT_FORWARDED_ALLOW_IPS=10.21.0.1

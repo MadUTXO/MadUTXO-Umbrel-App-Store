@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="NutShell Mint">
+  <rect width="256" height="256" rx="56" fill="#7b3fe4"/>
+  <circle cx="128" cy="128" r="76" fill="none" stroke="#ffffff" stroke-width="16"/>
+  <path d="M111 84 78 132h34l-11 48 49-62h-36l7-34z" fill="#ffffff"/>
+  <circle cx="150" cy="100" r="10" fill="#ffd166"/>
+</svg>

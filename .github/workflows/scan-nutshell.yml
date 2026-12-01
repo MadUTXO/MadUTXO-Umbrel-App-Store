@@ -1,0 +1,51 @@
+name: Scan NutShell Mint (scheduled)
+
+# The package pins the upstream Nutshell image and the LND macaroon-bakery
+# sidecar by digest. This job re-scans both exact digests on a cron and FAILS on
+# any CRITICAL not in madutxo-nutshell/.trivyignore. The package has no
+# suppressions, so any new CRITICAL reddens the job.
+
+on:
+  schedule:
+    - cron: "0 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scan-nutshell
+  cancel-in-progress: true
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Verify scan targets match compose
+        run: bash scripts/check-scan-target.sh .github/workflows/scan-nutshell.yml madutxo-nutshell/docker-compose.yml
+
+      - name: Trivy scan nutshell
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          image-ref: 'cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e'
+          format: 'table'
+          severity: 'CRITICAL'
+          ignore-unfixed: false
+          trivyignores: 'madutxo-nutshell/.trivyignore'
+          exit-code: '1'
+
+      - name: Trivy scan lnd bakery
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        with:
+          image-ref: 'lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9'
+          format: 'table'
+          severity: 'CRITICAL'
+          ignore-unfixed: false
+          trivyignores: 'madutxo-nutshell/.trivyignore'
+          exit-code: '1'

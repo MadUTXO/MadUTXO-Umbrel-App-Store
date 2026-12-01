@@ -800,6 +800,129 @@ echo "✓ rustdesk-server setup page uses the listening ports"
 if ! grep -q "dataRoot: data" "$RUSTDESK_APP"; then echo "FAIL: rustdesk-server missing storage.dataRoot"; exit 1; fi
 echo "✓ rustdesk-server storage root"
 
+echo "--- NutShell Mint guard checks ---"
+NUTSHELL_COMPOSE="$ROOT/madutxo-nutshell/docker-compose.yml"
+NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
+NUTSHELL_HOOK="$ROOT/madutxo-nutshell/hooks/pre-start"
+NUTSHELL_ENTRYPOINT="$ROOT/madutxo-nutshell/hooks/entrypoint.sh"
+NUTSHELL_BAKERY="$ROOT/madutxo-nutshell/hooks/bakery.sh"
+[ -f "$NUTSHELL_COMPOSE" ] || { echo "FAIL: nutshell compose missing"; exit 1; }
+[ -f "$NUTSHELL_APP" ] || { echo "FAIL: nutshell manifest missing"; exit 1; }
+[ -x "$NUTSHELL_HOOK" ] || { echo "FAIL: nutshell hooks/pre-start missing or not executable"; exit 1; }
+[ -s "$NUTSHELL_ENTRYPOINT" ] || { echo "FAIL: nutshell hooks/entrypoint.sh missing"; exit 1; }
+[ -s "$NUTSHELL_BAKERY" ] || { echo "FAIL: nutshell hooks/bakery.sh missing"; exit 1; }
+
+NUTSHELL_IMAGE=$(yq eval '.services.mint.image' "$NUTSHELL_COMPOSE")
+NUTSHELL_BAKERY_IMAGE=$(yq eval '.services.macaroon_bakery.image' "$NUTSHELL_COMPOSE")
+case "$NUTSHELL_IMAGE" in
+  cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e) ;;
+  *) echo "FAIL: nutshell image must be the pinned 0.22.1 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
+esac
+case "$NUTSHELL_BAKERY_IMAGE" in
+  lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9) ;;
+  *) echo "FAIL: nutshell bakery image must be the pinned lnd 0.21.8 digest, got $NUTSHELL_BAKERY_IMAGE"; exit 1 ;;
+esac
+echo "✓ nutshell and bakery images pinned"
+
+if [ "$(yq eval '.services.mint | has("ports")' "$NUTSHELL_COMPOSE")" != "false" ]; then
+  echo "FAIL: nutshell mint must not publish host ports"
+  exit 1
+fi
+if [ "$(yq eval '.services.app_proxy | has("ports")' "$NUTSHELL_COMPOSE")" != "false" ]; then
+  echo "FAIL: nutshell app_proxy must not publish host ports"
+  exit 1
+fi
+echo "✓ nutshell publishes no host ports"
+
+for svc in macaroon_bakery mint; do
+  if [ "$(yq eval ".services.$svc.user" "$NUTSHELL_COMPOSE" | tr -d '"')" != "1000:1000" ]; then
+    echo "FAIL: nutshell $svc must run as 1000:1000"
+    exit 1
+  fi
+  if [ "$(yq eval ".services.$svc.read_only" "$NUTSHELL_COMPOSE")" != "true" ]; then
+    echo "FAIL: nutshell $svc must be read_only"
+    exit 1
+  fi
+  if ! yq eval ".services.$svc.cap_drop[]" "$NUTSHELL_COMPOSE" | grep -qx "ALL"; then
+    echo "FAIL: nutshell $svc must cap_drop ALL"
+    exit 1
+  fi
+  if ! yq eval ".services.$svc.security_opt[]" "$NUTSHELL_COMPOSE" | grep -qx "no-new-privileges:true"; then
+    echo "FAIL: nutshell $svc must set no-new-privileges"
+    exit 1
+  fi
+done
+echo "✓ nutshell containers are hardened"
+
+if [ "$(yq eval '.services.app_proxy.environment.PROXY_AUTH_ADD' "$NUTSHELL_COMPOSE" | tr -d '"')" != "true" ]; then
+  echo "FAIL: nutshell app_proxy must keep Umbrel auth enabled"
+  exit 1
+fi
+if [ "$(yq eval '.services.app_proxy.environment.PROXY_AUTH_WHITELIST' "$NUTSHELL_COMPOSE" | tr -d '"')" != "/v1/*,/" ]; then
+  echo "FAIL: nutshell whitelist must be exactly /v1/*,/ (no docs or admin paths)"
+  exit 1
+fi
+echo "✓ nutshell whitelist is API and landing page only"
+
+for expected in \
+  "MINT_LISTEN_HOST=0.0.0.0" \
+  "MINT_LND_REST_MACAROON=/data/mint.macaroon" \
+  "MINT_LND_REST_CERT_VERIFY=TRUE"; do
+  if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qx "$expected"; then
+    echo "FAIL: nutshell mint environment missing $expected"
+    exit 1
+  fi
+done
+if yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qE 'MINT_MNEMONIC|admin\.macaroon'; then
+  echo "FAIL: nutshell mint must not receive the mnemonic or admin macaroon"
+  exit 1
+fi
+if ! yq eval '.services.mint.volumes[]' "$NUTSHELL_COMPOSE" | grep -q 'tls.cert:/lnd/tls.cert:ro'; then
+  echo "FAIL: nutshell mint must mount only the LND TLS certificate"
+  exit 1
+fi
+if yq eval '.services.mint.volumes[]' "$NUTSHELL_COMPOSE" | grep -qE ':/lnd:ro|admin\.macaroon'; then
+  echo "FAIL: nutshell mint must not mount the LND data directory or admin macaroon"
+  exit 1
+fi
+echo "✓ nutshell mint uses the least-privilege macaroon"
+
+if ! grep -q 'chown -R 1000:1000' "$NUTSHELL_HOOK"; then
+  echo "FAIL: nutshell pre-start must chown data to 1000:1000"
+  exit 1
+fi
+if ! grep -q 'umask 077' "$NUTSHELL_ENTRYPOINT"; then
+  echo "FAIL: nutshell entrypoint must create the mnemonic with umask 077"
+  exit 1
+fi
+if ! grep -q 'MINT_INFO_URLS' "$NUTSHELL_ENTRYPOINT"; then
+  echo "FAIL: nutshell entrypoint must publish the onion in MINT_INFO_URLS"
+  exit 1
+fi
+if ! grep -q 'bakemacaroon' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must create the macaroon with bakemacaroon"
+  exit 1
+fi
+echo "✓ nutshell data ownership, onion publication and macaroon bakery"
+
+if ! yq eval '.dependencies[]' "$NUTSHELL_APP" | grep -qx "lightning"; then
+  echo "FAIL: nutshell must depend on lightning"
+  exit 1
+fi
+if ! grep -q 'NutShell Mint' "$ROOT/README.md"; then
+  echo "FAIL: README does not list NutShell Mint"
+  exit 1
+fi
+if ! grep -q '05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+  echo "FAIL: scan-nutshell.yml missing the nutshell digest"
+  exit 1
+fi
+if ! grep -q 'f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+  echo "FAIL: scan-nutshell.yml missing the lnd bakery digest"
+  exit 1
+fi
+echo "✓ nutshell manifest, README and scan wiring"
+
 echo "--- LibreTranslate guard checks ---"
 sh "$ROOT/scripts/lint-libretranslate.sh" || exit 1
 

@@ -1,0 +1,117 @@
+manifestVersion: 1
+id: madutxo-nutshell
+category: bitcoin
+name: NutShell Mint
+version: "0.22.1"
+tagline: Self-hosted Cashu mint on your Umbrel Lightning node
+description: >-
+  NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
+  Umbrel Lightning node. Wallets mint ecash by paying a Lightning invoice and
+  melt it back by paying a Lightning invoice from the mint.
+
+
+  WARNING: a Cashu mint is custodial. You hold the Bitcoin that backs every
+  outstanding ecash token. Fund and monitor your Lightning node, keep it online,
+  and back up this app's data before uninstalling or upgrading. Without the mint
+  mnemonic and database, issued ecash cannot be redeemed.
+
+
+  The Cashu API (/v1/*) and the landing page are reachable without the Umbrel
+  login on the LAN and through the app's Tor onion, so external wallets can use
+  the mint. The API documentation and every other path stay behind the login.
+  There is no admin UI; configure limits, contact details and the balance
+  watchdog in App Settings. Rotating the mint's onion address breaks every
+  wallet URL, so do not rotate it.
+releaseNotes: >-
+  0.22.1:
+  - First release of NutShell Mint for Umbrel.
+  - Runs Nutshell 0.22.1 against your Umbrel Lightning node over LND REST.
+  - The mint gets a least-privilege LND macaroon; the admin macaroon stays in a
+    short-lived bakery sidecar.
+  - The Cashu API and landing page are public on the LAN and Tor; the API docs
+    and all other paths require the Umbrel login.
+  - The mint mnemonic and SQLite database live in the app's data volume. Back
+    them up; uninstalling deletes them.
+  - Defaults are conservative: 10,000 sats per mint/melt and 100,000 sats total
+    outstanding. Raise them in App Settings after funding your node.
+icon: https://raw.githubusercontent.com/MadUTXO/MadUTXO-Umbrel-App-Store/master/madutxo-nutshell/icon.svg
+developer: Cashu
+website: https://cashu.space
+submitter: MadUTXO
+submission: https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store/tree/master/madutxo-nutshell
+dependencies:
+  - lightning
+repo: https://github.com/cashubtc/nutshell
+support: https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store/issues
+port: 3338
+gallery: []
+path: ""
+defaultUsername: ""
+defaultPassword: ""
+requiresHttps: false
+environment:
+  - name: MINT_INFO_NAME
+    services:
+      - mint
+    default: "NutShell Mint"
+    note: "Name shown in /v1/info and on the mint landing page."
+  - name: MINT_INFO_DESCRIPTION
+    services:
+      - mint
+    default: "A Cashu mint on your Umbrel Lightning node."
+    note: "Short description shown in /v1/info and on the landing page."
+  - name: MINT_INFO_CONTACT
+    services:
+      - mint
+    default: "[]"
+    note: 'JSON list of [method, value] pairs, for example [["nostr","npub1..."]]. Leave [] to publish no contact.'
+  - name: MINT_MAX_MINT_BOLT11_SAT
+    services:
+      - mint
+    default: "10000"
+    note: "Maximum sats for one mint operation. Raise only after funding your Lightning node."
+  - name: MINT_MAX_MELT_BOLT11_SAT
+    services:
+      - mint
+    default: "10000"
+    note: "Maximum sats for one melt operation."
+  - name: MINT_MAX_BALANCE
+    services:
+      - mint
+    default: "100000"
+    note: "Maximum sats of ecash the mint may have outstanding. Keep this below your Lightning balance."
+  - name: MINT_INPUT_FEE_PPK
+    services:
+      - mint
+    default: "100"
+    note: "Input fee in parts per thousand; 100 ppk is about 0.1 sat per input."
+  - name: MINT_RATE_LIMIT
+    services:
+      - mint
+    default: "true"
+    note: "IP-based rate limit. On Tor every client shares one address, so limits are effectively per-ingress."
+  - name: MINT_GLOBAL_RATE_LIMIT_PER_MINUTE
+    services:
+      - mint
+    default: "600"
+    note: "Requests per minute to all endpoints. Keep high because onion clients share one address."
+  - name: MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE
+    services:
+      - mint
+    default: "120"
+    note: "Requests per minute to transaction endpoints. Keep high because onion clients share one address."
+  - name: MINT_WATCHDOG_ENABLED
+    services:
+      - mint
+    default: "false"
+    note: "Stop the mint if issued ecash and the Lightning balance diverge. Enable only if this mint is the only app spending from your Lightning node; payments from other apps look like a mismatch."
+  - name: MINT_WATCHDOG_IGNORE_MISMATCH
+    services:
+      - mint
+    default: "false"
+    note: "Set true only to recover from a watchdog stop after checking the Lightning backend."
+  - name: LOG_LEVEL
+    services:
+      - mint
+    default: "INFO"
+    note: "Use INFO. DEBUG may log request details."
