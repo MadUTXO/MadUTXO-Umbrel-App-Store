@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: Onionator
-version: "0.1.9"
+version: "0.1.10"
 tagline: Rotate the Tor onion address of an installed Umbrel app
 description: >-
   Onionator replaces the Tor onion address of one installed Umbrel app at a
@@ -31,9 +31,14 @@ description: >-
   bookmarks, paired clients and integrations that use the old address. This
   tool does not rotate Umbrel's own dashboard or authentication onions.
 releaseNotes: >-
+  0.1.10:
+  - Exclude NutShell Mint from rotation, because changing its onion breaks
+    every wallet URL and the mint's published endpoints.
+
+
   0.1.9:
   - Image rebuilt from the same source. No functional change.
-icon: https://raw.githubusercontent.com/MadUTXO/MadUTXO-Umbrel-App-Store/master/madutxo-onionator/icon.svg?v=0.1.9
+icon: https://raw.githubusercontent.com/MadUTXO/MadUTXO-Umbrel-App-Store/master/madutxo-onionator/icon.svg?v=0.1.10
 developer: MadUTXO
 website: https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
 dependencies: []

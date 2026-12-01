@@ -423,6 +423,7 @@ done
 if ! grep -Fq 'if [ "$POST_START" = true ]; then' "$ONIONATOR_HOOK"; then echo "FAIL: onionator pre-start must not rotate before post-start"; exit 1; fi
 if ! grep -Fq 'chmod 0644 "$tmp"' "$ONIONATOR_HOOK"; then echo "FAIL: onionator progress must be app-readable"; exit 1; fi
 if ! grep -Fq 'find "$PENDING_DIR" -maxdepth 1 -type f -name '\''*.json'\'' -print0' "$ONIONATOR_HOOK"; then echo "FAIL: onionator pending scan must not follow symlinks"; exit 1; fi
+if ! grep -Fq 'madutxo-nutshell' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must exclude madutxo-nutshell from rotation"; exit 1; fi
 echo "✓ onionator hook guards"
 if [ ! -x "$ONIONATOR_POST_HOOK" ]; then echo "FAIL: onionator hooks/post-start missing or not executable"; exit 1; fi
 if ! grep -q '^set -euo pipefail' "$ONIONATOR_POST_HOOK"; then echo "FAIL: onionator post-start hook missing strict mode"; exit 1; fi

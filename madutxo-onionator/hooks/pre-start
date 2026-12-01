@@ -97,7 +97,7 @@ is_valid_app_id() {
   local app="$1"
   [[ "$app" =~ ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$ ]] || return 1
   case "$app" in
-    web|auth|app-*|"$APP_ID") return 1 ;;
+    web|auth|app-*|"$APP_ID"|madutxo-nutshell) return 1 ;;
   esac
   return 0
 }
