@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1"
+version: "0.22.1-1"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -23,9 +23,11 @@ description: >-
   watchdog in App Settings. Rotating the mint's onion address breaks every
   wallet URL, so do not rotate it.
 releaseNotes: >-
-  0.22.1:
+  0.22.1-1:
   - First release of NutShell Mint for Umbrel.
   - Runs Nutshell 0.22.1 against your Umbrel Lightning node over LND REST.
+  - Applies Debian security updates and upgrades brotli, certifi and h11 in
+    the pinned upstream image to clear CRITICAL dependency findings.
   - The mint gets a least-privilege LND macaroon; the admin macaroon stays in a
     short-lived bakery sidecar.
   - The Cashu API and landing page are public on the LAN and Tor; the API docs

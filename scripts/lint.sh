@@ -807,17 +807,21 @@ NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
 NUTSHELL_HOOK="$ROOT/madutxo-nutshell/hooks/pre-start"
 NUTSHELL_ENTRYPOINT="$ROOT/madutxo-nutshell/hooks/entrypoint.sh"
 NUTSHELL_BAKERY="$ROOT/madutxo-nutshell/hooks/bakery.sh"
+NUTSHELL_DOCKERFILE="$ROOT/madutxo-nutshell/Dockerfile"
+NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
 [ -f "$NUTSHELL_COMPOSE" ] || { echo "FAIL: nutshell compose missing"; exit 1; }
 [ -f "$NUTSHELL_APP" ] || { echo "FAIL: nutshell manifest missing"; exit 1; }
 [ -x "$NUTSHELL_HOOK" ] || { echo "FAIL: nutshell hooks/pre-start missing or not executable"; exit 1; }
 [ -s "$NUTSHELL_ENTRYPOINT" ] || { echo "FAIL: nutshell hooks/entrypoint.sh missing"; exit 1; }
 [ -s "$NUTSHELL_BAKERY" ] || { echo "FAIL: nutshell hooks/bakery.sh missing"; exit 1; }
+[ -s "$NUTSHELL_DOCKERFILE" ] || { echo "FAIL: nutshell Dockerfile missing"; exit 1; }
+[ -s "$NUTSHELL_BUILD" ] || { echo "FAIL: build-nutshell.yml missing"; exit 1; }
 
 NUTSHELL_IMAGE=$(yq eval '.services.mint.image' "$NUTSHELL_COMPOSE")
 NUTSHELL_BAKERY_IMAGE=$(yq eval '.services.macaroon_bakery.image' "$NUTSHELL_COMPOSE")
 case "$NUTSHELL_IMAGE" in
-  cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e) ;;
-  *) echo "FAIL: nutshell image must be the pinned 0.22.1 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
+  ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159) ;;
+  *) echo "FAIL: nutshell image must be the pinned hardened 0.22.1-1 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
 esac
 case "$NUTSHELL_BAKERY_IMAGE" in
   lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9) ;;
@@ -914,15 +918,37 @@ if ! grep -q 'NutShell Mint' "$ROOT/README.md"; then
   echo "FAIL: README does not list NutShell Mint"
   exit 1
 fi
-if ! grep -q '05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e' "$ROOT/.github/workflows/scan-nutshell.yml"; then
-  echo "FAIL: scan-nutshell.yml missing the nutshell digest"
+if ! grep -q 'b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+  echo "FAIL: scan-nutshell.yml missing the hardened nutshell digest"
   exit 1
 fi
 if ! grep -q 'f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9' "$ROOT/.github/workflows/scan-nutshell.yml"; then
   echo "FAIL: scan-nutshell.yml missing the lnd bakery digest"
   exit 1
 fi
-echo "✓ nutshell manifest, README and scan wiring"
+if ! grep -q '^FROM cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e$' "$NUTSHELL_DOCKERFILE"; then
+  echo "FAIL: nutshell Dockerfile base is not the pinned 0.22.1 digest"
+  exit 1
+fi
+if ! grep -q 'linux-libc-dev\|--no-install-recommends upgrade' "$NUTSHELL_DOCKERFILE"; then
+  echo "FAIL: nutshell Dockerfile must apply Debian security updates"
+  exit 1
+fi
+for pkg in 'brotli==1.2.1' 'certifi==2026.10.23' 'h11==0.16.0'; do
+  if ! grep -Fq "$pkg" "$NUTSHELL_DOCKERFILE"; then
+    echo "FAIL: nutshell Dockerfile missing $pkg"
+    exit 1
+  fi
+done
+if ! grep -Fq 'ghcr.io/madutxo/nutshell:0.22.1-1' "$NUTSHELL_BUILD"; then
+  echo "FAIL: build-nutshell.yml missing the hardened image tag"
+  exit 1
+fi
+if ! grep -Fq 'visibility=public' "$NUTSHELL_BUILD"; then
+  echo "FAIL: build-nutshell.yml missing public package step"
+  exit 1
+fi
+echo "✓ nutshell manifest, hardened build, README and scan wiring"
 
 echo "--- LibreTranslate guard checks ---"
 sh "$ROOT/scripts/lint-libretranslate.sh" || exit 1

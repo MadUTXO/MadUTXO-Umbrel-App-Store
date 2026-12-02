@@ -10,7 +10,7 @@ ONIONATOR_IMAGE=$(grep -E "image: ghcr.io/madutxo/onionator:" "$ONIONATOR_COMPOS
 ONIONATOR_BASE=$(grep -E '^FROM golang:' "$ROOT/madutxo-onionator/Dockerfile" | head -n1 | awk '{print $2}' | tr -d '"')
 NUTSHELL_COMPOSE="$ROOT/madutxo-nutshell/docker-compose.yml"
 NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
-NUTSHELL_IMAGE=$(grep -E "image: cashubtc/nutshell:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
+NUTSHELL_IMAGE=$(grep -E "image: ghcr.io/madutxo/nutshell:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
 NUTSHELL_BAKERY_IMAGE=$(grep -E "image: lightninglabs/lnd:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
 
 echo "Verifying digest pin for madutxo-liquid-electrs..."

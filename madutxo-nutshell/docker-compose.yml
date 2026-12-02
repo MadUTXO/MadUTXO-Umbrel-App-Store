@@ -56,7 +56,7 @@ services:
       - /bakery.sh
 
   mint:
-    image: cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e
+    image: ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159
     user: "1000:1000"
     init: true
     restart: on-failure
