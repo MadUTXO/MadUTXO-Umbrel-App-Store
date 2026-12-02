@@ -948,7 +948,56 @@ if ! grep -Fq 'visibility=public' "$NUTSHELL_BUILD"; then
   echo "FAIL: build-nutshell.yml missing public package step"
   exit 1
 fi
-echo "✓ nutshell manifest, hardened build, README and scan wiring"
+
+# CI-11: guard the invariants that were previously only present in the files.
+if ! grep -Fq 'bakemacaroon invoices:read invoices:write offchain:read offchain:write info:read' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must bake the exact least-privilege permission set"
+  exit 1
+fi
+if grep -Fq 'onchain:write' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must not grant onchain spend permission"
+  exit 1
+fi
+for expected in \
+  "MINT_RATE_LIMIT_PROXY_TRUST=TRUE" \
+  "MINT_FORWARDED_ALLOW_IPS=10.21.0.1"; do
+  if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qx "$expected"; then
+    echo "FAIL: nutshell mint environment missing $expected"
+    exit 1
+  fi
+done
+if [ "$(yq eval '.services.macaroon_bakery | has("ports")' "$NUTSHELL_COMPOSE")" != "false" ]; then
+  echo "FAIL: nutshell macaroon bakery must not publish host ports"
+  exit 1
+fi
+if ! yq eval '.services.macaroon_bakery.volumes[]' "$NUTSHELL_COMPOSE" | grep -q ':/lnd:ro'; then
+  echo "FAIL: nutshell bakery must mount the LND data directory read-only"
+  exit 1
+fi
+for pair in \
+  'MINT_WATCHDOG_ENABLED:false' \
+  'MINT_WATCHDOG_IGNORE_MISMATCH:false' \
+  'MINT_RATE_LIMIT:true' \
+  'MINT_GLOBAL_RATE_LIMIT_PER_MINUTE:600' \
+  'MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE:120'; do
+  name="${pair%%:*}"
+  want="${pair#*:}"
+  got=$(yq eval ".environment[] | select(.name == \"$name\") | .default" "$NUTSHELL_APP" 2>/dev/null | tr -d '"' | tr -d '[:space:]')
+  if [ "$got" != "$want" ]; then
+    echo "FAIL: nutshell $name default must be $want, got $got"
+    exit 1
+  fi
+done
+if grep -Eq '^[[:space:]]*CVE-' "$ROOT/madutxo-nutshell/.trivyignore"; then
+  echo "FAIL: nutshell .trivyignore must stay free of CVE suppressions"
+  exit 1
+fi
+if ! grep -Fq 'Log in to GHCR' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+  echo "FAIL: scan-nutshell.yml missing GHCR login"
+  exit 1
+fi
+echo "✓ nutshell manifest, hardened build, rate limits and scan wiring"
+echo "✓ nutshell least-privilege bakery and suppression policy"
 
 echo "--- LibreTranslate guard checks ---"
 sh "$ROOT/scripts/lint-libretranslate.sh" || exit 1
