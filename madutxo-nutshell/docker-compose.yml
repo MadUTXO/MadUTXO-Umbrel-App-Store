@@ -1,7 +1,7 @@
 services:
   app_proxy:
     environment:
-      APP_HOST: madutxo-nutshell_mint_1
+      APP_HOST: madutxo-nutshell_router_1
       APP_PORT: 3338
       # Wallets must reach the Cashu API without the Umbrel login. The landing
       # page is public so a visitor can see the mint identity and limits.
@@ -51,6 +51,7 @@ services:
       - APP_BITCOIN_NETWORK=${APP_BITCOIN_NETWORK}
       - DEVICE_DOMAIN_NAME=${DEVICE_DOMAIN_NAME}
       - APP_LIGHTNING_NODE_GRPC_PORT=${APP_LIGHTNING_NODE_GRPC_PORT}
+      - MINT_MIN_INBOUND_SAT=${MINT_MIN_INBOUND_SAT:-10000}
     entrypoint:
       - /bin/sh
       - /bakery.sh
@@ -111,4 +112,98 @@ services:
       - MINT_LND_REST_MACAROON=/data/mint.macaroon
       - MINT_LND_REST_CERT_VERIFY=TRUE
       - MINT_RATE_LIMIT_PROXY_TRUST=TRUE
-      - MINT_FORWARDED_ALLOW_IPS=10.21.0.1
+      - MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2
+    networks:
+      default: {}
+      internal:
+        ipv4_address: 172.30.0.3
+
+  router:
+    image: nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598
+    user: "1000:1000"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+      - /run:size=16m
+      - /var/cache/nginx:size=16m
+    mem_limit: 128m
+    pids_limit: 64
+    expose:
+      - "3338"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      mint:
+        condition: service_started
+      status:
+        condition: service_started
+    volumes:
+      - ${APP_DATA_DIR}/hooks/nginx.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      default: {}
+      internal:
+        ipv4_address: 172.30.0.2
+
+  status:
+    image: ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159
+    user: "1000:1000"
+    init: true
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    mem_limit: 128m
+    pids_limit: 64
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/status >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    extra_hosts:
+      - "${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_IP}"
+    entrypoint:
+      - python3
+      - /status.py
+    volumes:
+      - ${APP_DATA_DIR}/data:/data:ro
+      - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
+      - ${APP_DATA_DIR}/hooks/status.py:/status.py:ro
+    environment:
+      - HOME=/data
+      - PYTHONDONTWRITEBYTECODE=1
+      - MINT_URL=http://mint:3338
+      - MINT_LND_REST_ENDPOINT=https://${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_REST_PORT}
+      - MINT_LND_REST_CERT=/lnd/tls.cert
+      - MINT_LND_REST_MACAROON=/data/mint.macaroon
+      - MINT_MIN_INBOUND_SAT=${MINT_MIN_INBOUND_SAT:-10000}
+    networks:
+      default: {}
+      internal:
+        ipv4_address: 172.30.0.4
+
+networks:
+  internal:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24

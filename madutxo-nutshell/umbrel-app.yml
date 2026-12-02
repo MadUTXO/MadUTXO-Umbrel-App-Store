@@ -20,14 +20,20 @@ description: >-
   login on the LAN and through the app's Tor onion, so external wallets can use
   the mint. The API documentation and every other path stay behind the login.
   There is no admin UI; configure limits, contact details and the balance
-  watchdog in App Settings. Rotating the mint's onion address breaks every
-  wallet URL, so do not rotate it.
+  watchdog in App Settings. A read-only status page at /status is behind the
+  Umbrel login and shows mint and LND health, including channel liquidity. The
+  app will not start until LND is synced, has an active channel and has at
+  least MINT_MIN_INBOUND_SAT of inbound liquidity. Rotating the mint's onion
+  address breaks every wallet URL, so do not rotate it.
 releaseNotes: >-
   0.22.1-1:
   - First release of NutShell Mint for Umbrel.
   - Runs Nutshell 0.22.1 against your Umbrel Lightning node over LND REST.
   - Applies Debian security updates and upgrades brotli, certifi and h11 in
     the pinned upstream image to clear CRITICAL dependency findings.
+  - Adds a read-only status dashboard behind the Umbrel login.
+  - Refuses to start until LND is synced, has an active channel and has enough
+    inbound liquidity for one quote.
   - The mint gets a least-privilege LND macaroon; the admin macaroon stays in a
     short-lived bakery sidecar.
   - The Cashu API and landing page are public on the LAN and Tor; the API docs
@@ -82,6 +88,12 @@ environment:
       - mint
     default: "100000"
     note: "Maximum sats of ecash the mint may have outstanding. Keep this below your Lightning balance."
+  - name: MINT_MIN_INBOUND_SAT
+    services:
+      - macaroon_bakery
+      - status
+    default: "10000"
+    note: "Do not start the mint until LND has at least this much inbound (remote) channel liquidity. Set below your first mint amount."
   - name: MINT_INPUT_FEE_PPK
     services:
       - mint

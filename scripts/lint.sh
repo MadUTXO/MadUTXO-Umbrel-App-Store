@@ -839,7 +839,7 @@ if [ "$(yq eval '.services.app_proxy | has("ports")' "$NUTSHELL_COMPOSE")" != "f
 fi
 echo "✓ nutshell publishes no host ports"
 
-for svc in macaroon_bakery mint; do
+for svc in macaroon_bakery mint router status; do
   if [ "$(yq eval ".services.$svc.user" "$NUTSHELL_COMPOSE" | tr -d '"')" != "1000:1000" ]; then
     echo "FAIL: nutshell $svc must run as 1000:1000"
     exit 1
@@ -872,7 +872,8 @@ echo "✓ nutshell whitelist is API and landing page only"
 for expected in \
   "MINT_LISTEN_HOST=0.0.0.0" \
   "MINT_LND_REST_MACAROON=/data/mint.macaroon" \
-  "MINT_LND_REST_CERT_VERIFY=TRUE"; do
+  "MINT_LND_REST_CERT_VERIFY=TRUE" \
+  "MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2"; do
   if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qx "$expected"; then
     echo "FAIL: nutshell mint environment missing $expected"
     exit 1
@@ -960,7 +961,7 @@ if grep -Fq 'onchain:write' "$NUTSHELL_BAKERY"; then
 fi
 for expected in \
   "MINT_RATE_LIMIT_PROXY_TRUST=TRUE" \
-  "MINT_FORWARDED_ALLOW_IPS=10.21.0.1"; do
+  "MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2"; do
   if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qx "$expected"; then
     echo "FAIL: nutshell mint environment missing $expected"
     exit 1
@@ -998,6 +999,44 @@ if ! grep -Fq 'Log in to GHCR' "$ROOT/.github/workflows/scan-nutshell.yml"; then
 fi
 echo "✓ nutshell manifest, hardened build, rate limits and scan wiring"
 echo "✓ nutshell least-privilege bakery and suppression policy"
+
+# Read-only dashboard and LND readiness gate.
+if [ "$(yq eval '.services.app_proxy.environment.APP_HOST' "$NUTSHELL_COMPOSE" | tr -d '"')" != "madutxo-nutshell_router_1" ]; then
+  echo "FAIL: nutshell app_proxy must target the router service"
+  exit 1
+fi
+NUTSHELL_ROUTER_IMAGE=$(yq eval '.services.router.image' "$NUTSHELL_COMPOSE")
+case "$NUTSHELL_ROUTER_IMAGE" in
+  nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598) ;;
+  *) echo "FAIL: nutshell router must use the pinned nginx image"; exit 1 ;;
+esac
+if [ "$(yq eval '.services.status.image' "$NUTSHELL_COMPOSE")" != "$NUTSHELL_IMAGE" ]; then
+  echo "FAIL: nutshell status service must reuse the pinned mint image"
+  exit 1
+fi
+for svc in router status; do
+  if [ "$(yq eval ".services.$svc | has(\"ports\")" "$NUTSHELL_COMPOSE")" != "false" ]; then
+    echo "FAIL: nutshell $svc must not publish host ports"
+    exit 1
+  fi
+done
+[ -s "$ROOT/madutxo-nutshell/hooks/nginx.conf" ] || { echo "FAIL: nutshell nginx.conf missing"; exit 1; }
+[ -s "$ROOT/madutxo-nutshell/hooks/status.py" ] || { echo "FAIL: nutshell status.py missing"; exit 1; }
+for needle in 'synced_to_chain' 'remote_balance' 'MINT_MIN_INBOUND_SAT' 'active'; do
+  if ! grep -Fq "$needle" "$NUTSHELL_BAKERY"; then
+    echo "FAIL: nutshell readiness gate missing $needle"
+    exit 1
+  fi
+done
+if ! grep -q 'name: MINT_MIN_INBOUND_SAT' "$NUTSHELL_APP"; then
+  echo "FAIL: nutshell manifest missing MINT_MIN_INBOUND_SAT setting"
+  exit 1
+fi
+if ! grep -Fq '/status' "$NUTSHELL_APP"; then
+  echo "FAIL: nutshell manifest must document the status dashboard"
+  exit 1
+fi
+echo "✓ nutshell status dashboard and LND readiness gate"
 
 echo "--- LibreTranslate guard checks ---"
 sh "$ROOT/scripts/lint-libretranslate.sh" || exit 1
