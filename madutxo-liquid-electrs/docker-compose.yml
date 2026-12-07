@@ -101,7 +101,7 @@ services:
       - electrs
 
   electrs:
-    image: ghcr.io/madutxo/electrs-liquid:0.6.12@sha256:dc8de609a0d589aee1d76a34f3ace332bab885963597845d7215f381eb546860
+    image: ghcr.io/madutxo/electrs-liquid:0.6.13@sha256:71c5ffdc19a7f6e6532cbf4b50fe8a5376e38b8c8910208484c002e956c95ac5
     # Runs as uid 1000 like every other service. hooks/pre-start hands /data to
     # uid 1000 on the host before the container starts, so the entrypoint needs
     # no root and no capabilities. The root fallback only matters for a manual
