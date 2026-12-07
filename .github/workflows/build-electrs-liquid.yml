@@ -45,7 +45,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.6.12
+      - name: Build and push 0.6.13
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -54,12 +54,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/electrs-liquid:0.6.12
+            ghcr.io/madutxo/electrs-liquid:0.6.13
           labels: |
             org.opencontainers.image.title=electrs-liquid
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
-            org.opencontainers.image.revision=6cad780be93835b962af735171fae872f9526503
-            org.opencontainers.image.version=0.6.12
+            org.opencontainers.image.revision=a5e1bd6ed265a23e2be7a414ad9cc4d0fedab8d7
+            org.opencontainers.image.version=0.6.13
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # Attach a build provenance attestation (SLSA) so the published image
@@ -68,12 +68,12 @@ jobs:
           provenance: true
 
       - name: Report image digest
-        run: echo "electrs-liquid:0.6.12 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "electrs-liquid:0.6.13 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Generate SBOM
         uses: anchore/sbom-action@fffec3d851af758d56fee099cf3fbf8aa8779843
         with:
-          image: ghcr.io/madutxo/electrs-liquid:0.6.12
+          image: ghcr.io/madutxo/electrs-liquid:0.6.13
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -84,7 +84,7 @@ jobs:
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
         with:
-          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.12'
+          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.13'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'

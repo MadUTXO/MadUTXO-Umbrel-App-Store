@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-liquid-electrs
 category: bitcoin
 name: Electrs Liquid
-version: "1.0.6"
+version: "1.0.7"
 tagline: Personal Electrum server for the Liquid Network
 description: >-
   Run your personal Electrum server for the Liquid Network and connect your
@@ -42,6 +42,11 @@ description: >-
 
 
 releaseNotes: >-
+  1.0.7:
+  - Updated the Electrs engine to the current pinned new-index revision. When
+    Elements Core answers an RPC call with HTTP 503 because its work queue is
+    full, Electrs now retries and reports the overload instead of treating it
+    as a hard failure. No index, database, port or configuration changes.
   1.0.6:
   - Image rebuilt from the same pinned Electrs source and base digests.
     No functional change.
