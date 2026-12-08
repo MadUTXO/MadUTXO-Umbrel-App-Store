@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.10"
+version: "0.5.11"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,9 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.11:
+  - Image rebuilt from the same pinned upstream and wrapper. No functional
+    change.
   0.5.10:
   - Image rebuilt from the same pinned upstream and wrapper. The previously
     published 0.5.9 manifest could not be pulled from the registry, so a fresh
