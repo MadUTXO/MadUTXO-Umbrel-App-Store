@@ -820,8 +820,8 @@ NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
 NUTSHELL_IMAGE=$(yq eval '.services.mint.image' "$NUTSHELL_COMPOSE")
 NUTSHELL_BAKERY_IMAGE=$(yq eval '.services.macaroon_bakery.image' "$NUTSHELL_COMPOSE")
 case "$NUTSHELL_IMAGE" in
-  ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159) ;;
-  *) echo "FAIL: nutshell image must be the pinned hardened 0.22.1-1 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
+  ghcr.io/madutxo/nutshell:0.22.1-2@sha256:d84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369) ;;
+  *) echo "FAIL: nutshell image must be the pinned hardened 0.22.1-2 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
 esac
 case "$NUTSHELL_BAKERY_IMAGE" in
   lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9) ;;
@@ -919,7 +919,7 @@ if ! grep -q 'NutShell Mint' "$ROOT/README.md"; then
   echo "FAIL: README does not list NutShell Mint"
   exit 1
 fi
-if ! grep -q 'b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+if ! grep -q 'd84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369' "$ROOT/.github/workflows/scan-nutshell.yml"; then
   echo "FAIL: scan-nutshell.yml missing the hardened nutshell digest"
   exit 1
 fi

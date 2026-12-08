@@ -57,7 +57,7 @@ services:
       - /bakery.sh
 
   mint:
-    image: ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159
+    image: ghcr.io/madutxo/nutshell:0.22.1-2@sha256:d84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369
     user: "1000:1000"
     init: true
     restart: on-failure
@@ -153,7 +153,7 @@ services:
         ipv4_address: 172.30.0.2
 
   status:
-    image: ghcr.io/madutxo/nutshell:0.22.1-1@sha256:b312e2c331b1776071efdd41f8da7ccfb005b147b0fcbfb24e3e8aefbe559159
+    image: ghcr.io/madutxo/nutshell:0.22.1-2@sha256:d84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369
     user: "1000:1000"
     init: true
     restart: on-failure
