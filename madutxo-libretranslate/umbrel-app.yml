@@ -3,7 +3,7 @@ id: madutxo-libretranslate
 category: tools
 name: LibreTranslate
 icon: https://raw.githubusercontent.com/MadUTXO/MadUTXO-Umbrel-App-Store/master/madutxo-libretranslate/icon.png
-version: "1.9.15"
+version: "1.9.16"
 tagline: Free and Open Source Machine Translation API
 description: >-
   LibreTranslate is a free and open source machine translation API.
@@ -33,6 +33,10 @@ path: ""
 defaultUsername: ""
 defaultPassword: ""
 releaseNotes: >-
+  1.9.16:
+  - Image rebuilt from the same pinned base and language models. The previously
+    published 1.9.15 manifest could not be pulled from the registry, so a fresh
+    install or update failed before the app started. No functional change.
   1.9.15:
   - Image rebuilt from the same pinned base and language models.
     No functional change.

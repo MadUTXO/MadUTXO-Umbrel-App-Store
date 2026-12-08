@@ -15,7 +15,7 @@ fail() { echo "FAIL: $*"; exit 1; }
 [ -f "$WSGI" ] || fail "missing $WSGI"
 [ -f "$SEED" ] || fail "missing $SEED"
 
-grep -Eq '^version: "1\.9\.15"$' "$APP" || fail "manifest version must be 1.9.15"
+grep -Eq '^version: "1\.9\.16"$' "$APP" || fail "manifest version must be 1.9.16"
 grep -Eq 'image: ghcr.io/madutxo/libretranslate:1\.9\.[0-9]+@sha256:' "$COMPOSE" || fail "compose must pin a 1.9.x digest"
 if grep -E 'image:.*:[^ ]+' "$COMPOSE" | grep -v '@sha256:' | grep -v '^#' | grep -q .; then fail "unpinned image"; fi
 grep -q 'PROXY_AUTH_ADD: "true"' "$COMPOSE" || fail "app_proxy must keep standard auth"
