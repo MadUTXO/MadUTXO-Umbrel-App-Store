@@ -941,7 +941,7 @@ for pkg in 'brotli==1.2.1' 'certifi==2026.10.23' 'h11==0.16.0'; do
     exit 1
   fi
 done
-if ! grep -Fq 'ghcr.io/madutxo/nutshell:0.22.1-1' "$NUTSHELL_BUILD"; then
+if ! grep -Fq 'ghcr.io/madutxo/nutshell:0.22.1-2' "$NUTSHELL_BUILD"; then
   echo "FAIL: build-nutshell.yml missing the hardened image tag"
   exit 1
 fi
