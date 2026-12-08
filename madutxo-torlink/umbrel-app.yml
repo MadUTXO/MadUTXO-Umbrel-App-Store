@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: TorLink
-version: "1.11.15"
+version: "1.11.16"
 tagline: A sleek, zero-setup torrent finder and downloader in your browser terminal
 description: >-
   TorLink is a sleek, zero-setup torrent finder and downloader that lives in
@@ -37,6 +37,11 @@ description: >-
     updates arrive through the app store.
 
 releaseNotes: >-
+  1.11.16:
+  - Image rebuilt from the same pinned upstream with cross-spawn 7.1.0, which
+    clears CVE-2026-137199 (CRITICAL, command injection when spawning batch
+    files on Windows) found by the strict image scan. No functional change on
+    Linux.
   1.11.15:
   - Image rebuilt from the same pinned upstream. The previously published
     1.11.14 manifest could not be pulled from the registry, so a fresh install
