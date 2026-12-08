@@ -39,7 +39,7 @@ jobs:
           password: ${{ secrets.GHCR_PAT }}
 
       - name: Trivy scan nutshell
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: 'ghcr.io/madutxo/nutshell:0.22.1-2@sha256:d84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369'
           format: 'table'
@@ -49,7 +49,7 @@ jobs:
           exit-code: '1'
 
       - name: Trivy scan lnd bakery
-        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
           image-ref: 'lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9'
           format: 'table'
