@@ -43,7 +43,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.5.11
+      - name: Build and push 0.5.12
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: ./madutxo-routstrd
@@ -51,12 +51,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/routstrd:0.5.11
+            ghcr.io/madutxo/routstrd:0.5.12
           labels: |
             org.opencontainers.image.title=Routstrd Remote
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
             org.opencontainers.image.revision=1e7bb3ab37f6e3e6f6298ac1c88d62b92b1c2bf8
-            org.opencontainers.image.version=0.5.11
+            org.opencontainers.image.version=0.5.12
             com.madutxo.gatekeeper.revision=1e7bb3ab37f6e3e6f6298ac1c88d62b92b1c2bf8
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -65,7 +65,7 @@ jobs:
       - name: Generate SBOM
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
         with:
-          image: ghcr.io/madutxo/routstrd:0.5.11
+          image: ghcr.io/madutxo/routstrd:0.5.12
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
@@ -80,10 +80,13 @@ jobs:
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/routstrd:0.5.11'
+          image-ref: 'ghcr.io/madutxo/routstrd:0.5.12'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL'
+          # trivy-action drops the severity filter for SARIF unless this is set,
+          # so without it the step still fails on HIGH.
+          limit-severities-for-sarif: true
           ignore-unfixed: true
           trivyignores: 'madutxo-routstrd/.trivyignore'
           exit-code: '1'
