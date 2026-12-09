@@ -41,6 +41,15 @@ RUN set -eux; \
     command -v routstrd; \
     routstrd --version
 
+# Bun leaves the node-gyp sandbox it used for the native better-sqlite3 build in
+# the install cache (.bunx-0). It is a build tool, never loaded at runtime, and
+# it holds the image's only fixable HIGH findings: 21 advisories in its
+# transitive tar 7.5.24 (ledger MUTXO-RR-14/MUTXO-RR-15). An 8.x override is
+# impossible because node-gyp pins ^7.x, so remove the sandbox instead of
+# suppressing the findings. Keep the normal cache: the global install's files
+# are linked from it.
+RUN rm -rf "$BUN_INSTALL"/install/cache/.bunx-*
+
 # ---------------------------------------------------------------------------
 # Stage 2: runtime.
 # ---------------------------------------------------------------------------
@@ -121,6 +130,14 @@ COPY --from=build /usr/local/bun /usr/local/bun
 COPY routstrd-wrapper.sh /usr/local/bin/routstrd
 RUN chmod 0755 /usr/local/bin/routstrd \
     && routstrd --version
+
+# The build-only bunx sandbox must never ride along (MUTXO-RR-15). If a future
+# Bun version keeps its node-gyp helper elsewhere, fail here instead of shipping
+# a build tool with 21 HIGH tar advisories into the runtime image.
+RUN if ls -d "$BUN_INSTALL"/install/cache/.bunx-* >/dev/null 2>&1; then \
+        echo "error: build-only bunx sandbox present in the runtime image" >&2; \
+        exit 1; \
+    fi
 
 # Gatekeeper source + production deps from the build stage.
 COPY --from=build /src /app/auth
