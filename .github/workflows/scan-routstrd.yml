@@ -46,7 +46,7 @@ jobs:
       - name: Trivy scan (fail on CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/routstrd:0.5.12@sha256:0d9eff94633bfbcccebcd38ddb151a7cb540414157579258914e6a8e6dabf367'
+          image-ref: 'ghcr.io/madutxo/routstrd:0.5.13@sha256:4d04961817ad6a55f820ccf684b9714c5cb134499fb75f262bfa6ad8104bee35'
           format: 'table'
           severity: 'CRITICAL'
           ignore-unfixed: false
@@ -57,7 +57,7 @@ jobs:
         uses: anchore/sbom-action@66cbf4bc1f1c0d2edc94016e65bc221b6bb0ad6c
         continue-on-error: true
         with:
-          image: 'ghcr.io/madutxo/routstrd:0.5.12@sha256:0d9eff94633bfbcccebcd38ddb151a7cb540414157579258914e6a8e6dabf367'
+          image: 'ghcr.io/madutxo/routstrd:0.5.13@sha256:4d04961817ad6a55f820ccf684b9714c5cb134499fb75f262bfa6ad8104bee35'
 
       - name: Upload SBOM
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9

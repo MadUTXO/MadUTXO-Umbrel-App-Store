@@ -18,7 +18,7 @@ services:
       - /run
 
   app:
-    image: ghcr.io/madutxo/routstrd:0.5.12@sha256:0d9eff94633bfbcccebcd38ddb151a7cb540414157579258914e6a8e6dabf367
+    image: ghcr.io/madutxo/routstrd:0.5.13@sha256:4d04961817ad6a55f820ccf684b9714c5cb134499fb75f262bfa6ad8104bee35
     user: "1000:1000"
     init: true
     restart: on-failure
