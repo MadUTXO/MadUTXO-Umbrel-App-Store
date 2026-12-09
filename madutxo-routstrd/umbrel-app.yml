@@ -31,7 +31,7 @@ description: >-
 releaseNotes: >-
   0.5.13:
   - The image no longer ships a Node build helper that was only needed while the
-    app was compiled. No functional change. It removes 21 "High" scanner
+    app was compiled. No wallet or data change. It removes 21 "High" scanner
     warnings that applied to that build tooling only, so the build check is
     strict again: any new Critical or High finding with a fix stops a build.
   0.5.12:
