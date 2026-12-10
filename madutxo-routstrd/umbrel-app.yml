@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.13"
+version: "0.5.14"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,16 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.14:
+  - Security update to the login proxy that sits in front of the app. A signed
+    request can no longer be replayed, so a captured payment request cannot pay
+    twice. Routes the proxy has not reviewed now return "not found" instead of
+    being passable by prefix, a removed user's API keys stop working, and the
+    last admin cannot be removed by accident.
+  - The wallet daemon is updated by one patch version (0.5.1 to 0.5.2): refund
+    tokens are no longer left stuck after a failed receive, and a cancelled
+    request can no longer start a payment. No wallet format change and no data
+    migration; your wallet keeps working as it is. Do not uninstall.
   0.5.13:
   - The image no longer ships a Node build helper that was only needed while the
     app was compiled. No wallet or data change. It removes 21 "High" scanner

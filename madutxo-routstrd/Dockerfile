@@ -9,10 +9,10 @@ FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3
 
 USER root
 
-ARG ROUTSTRD_REMOTE_SHA=1e7bb3ab37f6e3e6f6298ac1c88d62b92b1c2bf8
+ARG ROUTSTRD_REMOTE_SHA=4a2a784f37383f9f4f04a98b4f08f269c15242f1
 # routstrd daemon/CLI tarball + SHA-512 (npm dist.integrity) for integrity pin.
-ARG ROUTSTRD_VERSION=0.5.1
-ARG ROUTSTRD_SHA512=qlEbnkXvXE2XatC75s8qndILLAJqLltX3zG6gbyOlSxZZeWRguQb1scaY+A0qtC385teiyqd6k4gnDOuhDIZUg==
+ARG ROUTSTRD_VERSION=0.5.2
+ARG ROUTSTRD_SHA512=tlXwxdL5bFKYDhJe3yccunjHKU1WznqYuTvjCgwzDzzBSy6kJgqG1ShmuxtxkLo6jVVQ0tEw6p/k1gnV5ZLeAQ==
 
 ENV BUN_INSTALL=/usr/local/bun
 ENV BUN_INSTALL_BIN=/usr/local/bin
@@ -40,6 +40,18 @@ RUN set -eux; \
     rm -f /tmp/routstrd.tgz; \
     command -v routstrd; \
     routstrd --version
+
+# The gatekeeper default-denies every daemon method/path pair missing from its
+# reviewed inventory, so it must run against the exact daemon bundle that
+# inventory was written for. Assert both the version it names and the SHA-256 of
+# the bundle the daemon subcommand loads, instead of trusting that a daemon and a
+# gatekeeper pin chosen separately still agree.
+RUN set -eux; \
+    bundle=/usr/local/bun/install/global/node_modules/routstrd/dist/daemon/index.js; \
+    want="$(bun -e 'const i=await Bun.file("/src/scripts/reviewed/daemon-routes.json").json();if(i.version!==process.argv[1])throw new Error("reviewed inventory is for routstrd "+i.version+", pin is "+process.argv[1]);process.stdout.write(i.daemonBundleSha256)' "${ROUTSTRD_VERSION}")"; \
+    got="$(sha256sum "$bundle" | cut -d" " -f1)"; \
+    test "$got" = "$want"; \
+    echo "daemon bundle matches the reviewed inventory: $got"
 
 # Bun leaves the node-gyp sandbox it used for the native better-sqlite3 build in
 # the install cache (.bunx-0). It is a build tool, never loaded at runtime, and
