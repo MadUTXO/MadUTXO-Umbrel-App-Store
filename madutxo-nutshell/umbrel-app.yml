@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-4"
+version: "0.22.1-5"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -16,16 +16,27 @@ description: >-
   mnemonic and database, issued ecash cannot be redeemed.
 
 
-  The Cashu API (/v1/*) and the landing page are reachable without the Umbrel
-  login on the LAN and through the app's Tor onion, so external wallets can use
-  the mint. The API documentation and every other path stay behind the login.
-  There is no admin UI; configure limits, contact details and the balance
-  watchdog in App Settings. A read-only status page at /status is behind the
-  Umbrel login and shows mint and LND health, including channel liquidity. The
-  app will not start until LND is synced, has an active channel and has at
-  least MINT_MIN_INBOUND_SAT of inbound liquidity. Rotating the mint's onion
-  address breaks every wallet URL, so do not rotate it.
+  The Cashu API (/v1/*) is reachable without the Umbrel login on the LAN and
+  through the app's Tor onion, so external wallets can use the mint. Every other
+  path, including the landing page, stays behind the login, and the API
+  documentation is never reachable. There is no admin UI; configure limits,
+  contact details and the balance watchdog in App Settings. The landing page
+  (also at /status) is behind the Umbrel login: it shows the mint's onion
+  address in full, with a copy button and a QR code, plus mint and LND health
+  including channel liquidity. The app will not start until LND is synced, has
+  an active channel and has at least MINT_MIN_INBOUND_SAT of inbound liquidity.
+  Rotating the mint's onion address breaks every wallet URL, so do not rotate
+  it.
 releaseNotes: >-
+  0.22.1-5:
+  - The app's landing page is now its own status page instead of the mint's
+    built-in one. The onion address is shown in full and wraps instead of being
+    cut off with an ellipsis, and it has a "Copy address" button and a QR code
+    you can scan with a wallet.
+  - The Cashu API (/v1/*) is unchanged and still reachable by wallets without
+    the Umbrel login. The landing page now sits behind the login like the rest
+    of the app, because it shows your onion address and your channel balances.
+  - No image change: the fix is in the app's start-up hooks and configuration.
   0.22.1-4:
   - Fixed the mint crashing on start with "Read-only file system". Nutshell keeps
     a second database for its auth ledger, and its built-in default points at a
@@ -84,7 +95,7 @@ environment:
     services:
       - mint
     default: "NutShell Mint"
-    note: "Name shown in /v1/info and on the mint landing page."
+    note: "Name shown in /v1/info and on the app's landing page."
   - name: MINT_INFO_DESCRIPTION
     services:
       - mint

@@ -3,11 +3,13 @@ services:
     environment:
       APP_HOST: madutxo-nutshell_router_1
       APP_PORT: 3338
-      # Wallets must reach the Cashu API without the Umbrel login. The landing
-      # page is public so a visitor can see the mint identity and limits.
-      # /docs, /openapi.json and every other path stay behind the login.
+      # Wallets must reach the Cashu API without the Umbrel login, and /v1/info
+      # already publishes the mint's identity, limits and URLs to them.
+      # Everything else - the landing page, /status, /docs, /openapi.json - stays
+      # behind the login, because the landing page and status show the operator's
+      # onion address and private channel balances.
       PROXY_AUTH_ADD: "true"
-      PROXY_AUTH_WHITELIST: "/v1/*,/"
+      PROXY_AUTH_WHITELIST: "/v1/*"
     security_opt:
       - no-new-privileges:true
     cap_drop:
@@ -189,6 +191,7 @@ services:
       - ${APP_DATA_DIR}/data:/data:ro
       - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
       - ${APP_DATA_DIR}/hooks/status.py:/status.py:ro
+      - ${APP_DATA_DIR}/hooks/qr.js:/qr.js:ro
     environment:
       - HOME=/data
       - PYTHONDONTWRITEBYTECODE=1

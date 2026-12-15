@@ -863,11 +863,11 @@ if [ "$(yq eval '.services.app_proxy.environment.PROXY_AUTH_ADD' "$NUTSHELL_COMP
   echo "FAIL: nutshell app_proxy must keep Umbrel auth enabled"
   exit 1
 fi
-if [ "$(yq eval '.services.app_proxy.environment.PROXY_AUTH_WHITELIST' "$NUTSHELL_COMPOSE" | tr -d '"')" != "/v1/*,/" ]; then
-  echo "FAIL: nutshell whitelist must be exactly /v1/*,/ (no docs or admin paths)"
+if [ "$(yq eval '.services.app_proxy.environment.PROXY_AUTH_WHITELIST' "$NUTSHELL_COMPOSE" | tr -d '"')" != "/v1/*" ]; then
+  echo "FAIL: nutshell whitelist must be exactly /v1/* (no landing page, docs or admin paths)"
   exit 1
 fi
-echo "✓ nutshell whitelist is API and landing page only"
+echo "✓ nutshell whitelist is the Cashu API only"
 
 for expected in \
   "MINT_LISTEN_HOST=0.0.0.0" \
@@ -992,6 +992,47 @@ if ! grep -Fq 'could not read LND inbound liquidity' "$NUTSHELL_BAKERY"; then
 fi
 if ! grep -Fq 'def sat_amount' "$ROOT/madutxo-nutshell/hooks/status.py"; then
   echo "FAIL: nutshell status page must read lnd Amount objects, not int() a dict"
+  exit 1
+fi
+# NS-18: the landing page must show the whole onion address with a copy button
+# and a QR code, and must not clip it the way the upstream page does.
+NUTSHELL_STATUS="$ROOT/madutxo-nutshell/hooks/status.py"
+NUTSHELL_NGINX="$ROOT/madutxo-nutshell/hooks/nginx.conf"
+if [ ! -s "$ROOT/madutxo-nutshell/hooks/qr.js" ] || \
+  ! grep -Fq 'var QRCode=function()' "$ROOT/madutxo-nutshell/hooks/qr.js"; then
+  echo "FAIL: nutshell hooks/qr.js must vendor the QR encoder used by the landing page"
+  exit 1
+fi
+if ! yq eval '.services.status.volumes[]' "$NUTSHELL_COMPOSE" | grep -q ':/qr.js:ro'; then
+  echo "FAIL: nutshell status must mount hooks/qr.js read-only at /qr.js"
+  exit 1
+fi
+if ! grep -Fq 'path == "/qr.js"' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must serve /qr.js from the mounted file"
+  exit 1
+fi
+if ! grep -Fq "script-src 'self' 'unsafe-inline'" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell CSP must allow its own script files as well as inline script"
+  exit 1
+fi
+if grep -q 'text-overflow' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell landing page must never clip the onion address with an ellipsis"
+  exit 1
+fi
+if ! grep -Fq "copy.addEventListener" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell landing page must offer a copy button for the onion address"
+  exit 1
+fi
+if ! grep -Fq 'drawQR(onion)' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell landing page must render a QR code for the onion address"
+  exit 1
+fi
+if ! grep -A2 'location = / {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
+  echo "FAIL: nutshell nginx must serve the status page as the landing page, not the mint's clipped one"
+  exit 1
+fi
+if ! grep -A2 'location = /qr.js {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
+  echo "FAIL: nutshell nginx must proxy /qr.js to the status container"
   exit 1
 fi
 if grep -Fq 'onchain:write' "$NUTSHELL_BAKERY"; then
