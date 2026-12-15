@@ -955,6 +955,24 @@ if ! grep -Fq 'bakemacaroon invoices:read invoices:write offchain:read offchain:
   echo "FAIL: nutshell bakery must bake the exact least-privilege permission set"
   exit 1
 fi
+# NS-14: remote_balance is an Amount message in indented JSON, so a comma-split
+# one-line grep reads nothing and the gate silently becomes "inbound 0".
+if grep -F 'remote_balance' "$NUTSHELL_BAKERY" | grep -Fq 'grep'; then
+  echo "FAIL: nutshell bakery must not grep the remote_balance key line; it holds no number"
+  exit 1
+fi
+if ! grep -Fq '"remote_balance":{"sat":"' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must read remote_balance.sat from the whitespace-stripped JSON"
+  exit 1
+fi
+if ! grep -Fq 'could not read LND inbound liquidity' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must fail loudly instead of assuming zero inbound liquidity"
+  exit 1
+fi
+if ! grep -Fq 'def sat_amount' "$ROOT/madutxo-nutshell/hooks/status.py"; then
+  echo "FAIL: nutshell status page must read lnd Amount objects, not int() a dict"
+  exit 1
+fi
 if grep -Fq 'onchain:write' "$NUTSHELL_BAKERY"; then
   echo "FAIL: nutshell bakery must not grant onchain spend permission"
   exit 1

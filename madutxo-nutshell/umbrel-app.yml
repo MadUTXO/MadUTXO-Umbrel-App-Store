@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-2"
+version: "0.22.1-3"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -26,6 +26,16 @@ description: >-
   least MINT_MIN_INBOUND_SAT of inbound liquidity. Rotating the mint's onion
   address breaks every wallet URL, so do not rotate it.
 releaseNotes: >-
+  0.22.1-3:
+  - Fixed the start-up check that reads your Lightning node's inbound
+    liquidity. It looked at the wrong part of the node's answer and always read
+    0, so the app stayed at 99% and never started, however much inbound capacity
+    the node had. It now reads the real figure, and stops with a clear message
+    instead of assuming zero when the answer cannot be read.
+  - The status page reads the same balances correctly, so its inbound and
+    outbound figures and its ready banner are now accurate.
+  - No image change: the fix is in the app's start-up hooks, so the version
+    moves without a new image or digest.
   0.22.1-2:
   - Removed the kernel-header package (linux-libc-dev) and the build-only
     packages that pulled it in. The mint never compiles at runtime, so this

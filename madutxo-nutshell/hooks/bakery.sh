@@ -44,15 +44,28 @@ if [ "${ACTIVE:-0}" -lt 1 ]; then
   exit 1
 fi
 
-INBOUND="$(lncli \
+# NS-14: `lncli channelbalance` prints indented JSON and `remote_balance` is an
+# Amount message, so the sat figure sits on its own line under "sat" and the key
+# line carries no number. Match the whitespace-stripped JSON, and treat an
+# unreadable balance as a hard error: the previous parse silently read 0 on
+# every box and held the mint at 99% forever, whatever the node held.
+BALANCE_JSON="$(lncli \
   --network="${APP_BITCOIN_NETWORK}" \
   --rpcserver="${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_GRPC_PORT}" \
   --tlscertpath=/lnd/tls.cert \
   --macaroonpath="/lnd/data/chain/bitcoin/${APP_BITCOIN_NETWORK}/admin.macaroon" \
-  channelbalance 2>/dev/null | tr ',' '\n' \
-  | grep '"remote_balance"' \
-  | sed -n 's/.*"\([0-9][0-9]*\)".*/\1/p' | head -n1)"
-INBOUND="${INBOUND:-0}"
+  channelbalance 2>/dev/null)"
+INBOUND="$(printf '%s' "$BALANCE_JSON" | tr -d ' \t\r\n' \
+  | sed -n 's/.*"remote_balance":{"sat":"\([0-9][0-9]*\)".*/\1/p')"
+if [ -z "$INBOUND" ]; then
+  # Older lncli layouts carry a scalar where the object now sits.
+  INBOUND="$(printf '%s' "$BALANCE_JSON" | tr -d ' \t\r\n' \
+    | sed -n 's/.*"remote_balance":"\([0-9][0-9]*\)".*/\1/p')"
+fi
+if [ -z "$INBOUND" ]; then
+  echo "macaroon bakery: could not read LND inbound liquidity" >&2
+  exit 1
+fi
 MIN_INBOUND="${MINT_MIN_INBOUND_SAT:-10000}"
 if [ "$INBOUND" -lt "$MIN_INBOUND" ]; then
   echo "macaroon bakery: LND inbound liquidity ${INBOUND} sat is below ${MIN_INBOUND} sat" >&2

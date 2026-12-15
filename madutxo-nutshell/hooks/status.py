@@ -38,6 +38,20 @@ def macaroon_header():
         return handle.read().hex()
 
 
+def sat_amount(value):
+    """Read an lnd amount: {"sat": "30000", "msat": ...}, or a bare number/string.
+
+    lnd 0.21 returns local_balance/remote_balance as Amount messages, so reading
+    them as a number raised TypeError and hid the real liquidity (NS-14).
+    """
+    if isinstance(value, dict):
+        value = value.get("sat", 0)
+    try:
+        return int(value or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def lnd_status():
     headers = {"Grpc-Metadata-macaroon": macaroon_header()}
     with httpx.Client(base_url=LND_URL, verify=LND_CERT, headers=headers, timeout=10) as client:
@@ -51,8 +65,8 @@ def lnd_status():
     synced = bool(info_data.get("synced_to_chain"))
     active_channels = int(info_data.get("num_active_channels", 0) or 0)
     peers = int(info_data.get("num_peers", 0) or 0)
-    outbound = int(balance_data.get("balance", 0) or 0)
-    inbound = int(balance_data.get("remote_balance", 0) or 0)
+    outbound = sat_amount(balance_data.get("local_balance", balance_data.get("balance", 0)))
+    inbound = sat_amount(balance_data.get("remote_balance", 0))
 
     return {
         "synced_to_chain": synced,
