@@ -1,4 +1,4 @@
-manifestVersion: 1
+manifestVersion: 2.0
 id: madutxo-routstrd
 storage:
   dataRoot: data
@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.14"
+version: "0.5.15"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,11 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.15:
+  - The app now opens over HTTPS from the Umbrel dashboard. It asked for HTTPS
+    but declared an older app format, so the dashboard opened it over plain HTTP
+    and the browser marked the page "Not Secure". Manifest only: the image is
+    unchanged, and the app now requires umbrelOS 2.0 or newer.
   0.5.14:
   - Security update to the login proxy that sits in front of the app. A signed
     request can no longer be replayed, so a captured payment request cannot pay
