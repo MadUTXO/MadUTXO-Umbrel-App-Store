@@ -72,11 +72,6 @@ jobs:
         with:
           image: ghcr.io/madutxo/nutshell:0.22.1-2
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: nutshell-sbom
-          path: sbom*
           if-no-files-found: ignore
 
       - name: Run Trivy vulnerability scan

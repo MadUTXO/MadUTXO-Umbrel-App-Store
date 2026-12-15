@@ -61,9 +61,4 @@ jobs:
         with:
           image: 'ghcr.io/madutxo/electrs-liquid:0.6.13@sha256:71c5ffdc19a7f6e6532cbf4b50fe8a5376e38b8c8910208484c002e956c95ac5'
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: electrs-liquid-sbom-scheduled
-          path: sbom*
           if-no-files-found: ignore

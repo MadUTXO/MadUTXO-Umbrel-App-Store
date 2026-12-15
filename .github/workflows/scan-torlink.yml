@@ -54,11 +54,6 @@ jobs:
         with:
           image: 'ghcr.io/madutxo/torlink:1.11.16@sha256:7f445f920c6774fca6ace16b0ec67c39ee349fd9eaf8f619fec3fa97dde315ca'
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: torlink-sbom-scheduled
-          path: sbom*
           if-no-files-found: ignore
 
 # Touched to force workflow re-registration after the repo recreate.

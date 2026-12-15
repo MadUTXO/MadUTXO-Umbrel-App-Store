@@ -59,9 +59,4 @@ jobs:
         with:
           image: 'ghcr.io/madutxo/routstrd:0.5.15@sha256:ddfc3f661ca1f0bc4fe68412cfcf6385f7f2b747bb2fd7aba12ddd959f84c77d'
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: routstrd-sbom-scheduled
-          path: sbom*
           if-no-files-found: ignore

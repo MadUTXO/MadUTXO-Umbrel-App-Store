@@ -44,7 +44,6 @@ jobs:
       - name: Verify scan target matches compose
         run: bash scripts/check-scan-target.sh .github/workflows/scan-libretranslate.yml madutxo-libretranslate/docker-compose.yml
 
-
       - name: Trivy scan (fail on unregistered CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
@@ -61,9 +60,4 @@ jobs:
         with:
           image: 'ghcr.io/madutxo/libretranslate:1.9.16@sha256:6254ea0298fb88678d722a05065dd57424b5d4bc984fb3e8a9909b60179bca96'
 
-      - name: Upload SBOM
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
-        with:
-          name: libretranslate-sbom-scheduled
-          path: sbom*
           if-no-files-found: ignore
