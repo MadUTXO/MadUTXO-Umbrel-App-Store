@@ -24,6 +24,7 @@ MINT_DB = os.environ.get("MINT_DB", "/data/mint/mint.sqlite3")
 LOG_FILE = os.environ.get("LOG_FILE", "/data/logs/mint.log")
 ONION_FILE = os.environ.get("ONION_FILE", "/data/onion")
 QR_JS_FILE = os.environ.get("QR_JS_FILE", "/qr.js")
+LOGO_FILE = os.environ.get("LOGO_FILE", "/cashu-logo.png")
 
 # Bounds for the read-only views: the page must never read a whole database or
 # a whole log file, however large they grow.
@@ -310,59 +311,112 @@ PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>NutShell status</title>
 <style>
-:root{color-scheme:dark;font-family:system-ui,-apple-system,sans-serif;background:#0d1117;color:#e6edf3}
-body{margin:0;padding:2rem;max-width:52rem}
-h1{font-size:1.4rem;margin:0 0 .25rem}
-p.sub{color:#8b949e;margin:0 0 1.5rem}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(15rem,1fr));gap:1rem}
-.card{background:#161b22;border:1px solid #30363d;border-radius:10px;padding:1rem}
-.card h2{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;color:#8b949e;margin:0 0 .75rem}
-.row{display:flex;justify-content:space-between;gap:1rem;padding:.2rem 0;font-size:.9rem}
-.row span:first-child{color:#8b949e}
-.ok{color:#3fb950}.warn{color:#d29922}.bad{color:#f85149}
-#banner{margin-bottom:1rem;padding:.75rem 1rem;border-radius:8px;background:#161b22;border:1px solid #30363d}
-code{font-family:ui-monospace,monospace;font-size:.85rem}
-.connect{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap}
-.connect .qr{background:#fff;padding:8px;border-radius:8px;line-height:0}
+/* cashu.space tokens: paper, hairline rules, ink text, a dark nav strip and a
+   dark mono pane. Fonts stay on the system stack because the site's GT
+   Standard is a trial webfont that must not be shipped. */
+:root{color-scheme:light;--paper:#fff;--band:#fafafa;--chalk:#f4f4f5;--hair:#e4e4e7;
+  --faint:#a1a1aa;--muted:#71717a;--body:#3f3f46;--ink:#18181b;--ink-hover:#27272a;
+  --on-ink:#fff;--signal:#1b9d55;--warn:#b45309;--bad:#b91c1c}
+*{box-sizing:border-box}
+html,body{background:var(--band);color:var(--ink)}
+body{margin:0;font-family:"Helvetica Neue",Helvetica,Arial,system-ui,-apple-system,sans-serif;
+  font-size:.95rem;line-height:1.5;-webkit-font-smoothing:antialiased}
+.mono,code,.nav-tag,.note,.banner,.card h2,.foot{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.nav{background:var(--ink);color:var(--on-ink)}
+.nav-inner{max-width:56rem;margin:0 auto;padding:0 1.5rem;height:56px;display:flex;align-items:center;gap:.7rem}
+.nav-logo{width:28px;height:28px;border-radius:6px;display:block}
+.nav-word{font-size:1.05rem;font-weight:600;letter-spacing:-.01em}
+.nav-rule{width:1px;height:18px;background:#ffffff38;margin:0 .3rem}
+.nav-tag{margin-left:auto;font-size:.65rem;letter-spacing:.16em;text-transform:uppercase;color:#ffffffa8}
+.shell{max-width:56rem;margin:0 auto;padding:2.5rem 1.5rem 1.5rem}
+.shell>*+*{margin-top:1rem}
+.hero{margin:0 0 1.75rem}
+h1{font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.1;letter-spacing:-.025em;font-weight:600;margin:0 0 .6rem}
+.deck{color:var(--body);max-width:62ch;margin:0 0 .9rem}
+.note{margin:0;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.banner{display:flex;align-items:center;gap:.6rem;border:1px solid var(--hair);background:var(--paper);
+  padding:.8rem 1rem;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--body)}
+.banner::before{content:"";width:.5rem;height:.5rem;border-radius:50%;background:var(--faint);flex:none}
+.banner.ok::before{background:var(--signal)}
+.banner.warn::before{background:var(--warn)}
+.banner.bad::before{background:var(--bad)}
+.banner.ok{color:var(--ink)}
+.banner.warn{color:var(--warn)}
+.banner.bad{color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+.card{background:var(--paper);border:1px solid var(--hair);padding:1.1rem 1.15rem}
+.card h2{margin:0 0 .8rem;font-size:.66rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+.row{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;font-size:.86rem}
+.row+.row{border-top:1px solid var(--chalk)}
+.row>span:first-child{color:var(--muted);flex:none}
+.row>span:last-child{text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.ok{color:var(--signal)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.muted{color:var(--muted);font-size:.82rem;margin:.4rem 0 0}
+.connect{display:flex;gap:1.5rem;align-items:flex-start;flex-wrap:wrap}
+.connect .qr{background:#fff;border:1px solid var(--hair);padding:10px;line-height:0}
 .connect .qr canvas{display:block;width:180px;height:180px}
-.connect .addr{flex:1 1 15rem;min-width:0}
-.connect .addr .label{color:#8b949e;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;margin-bottom:.4rem}
-.addr-text{display:block;font-family:ui-monospace,monospace;font-size:.8rem;line-height:1.45;
-  overflow-wrap:anywhere;word-break:break-all;white-space:normal;color:#e6edf3;
-  background:#0d1117;border:1px solid #30363d;border-radius:6px;padding:.55rem .65rem}
-.actions{display:flex;gap:.5rem;margin-top:.6rem;flex-wrap:wrap}
-button.copy{font:inherit;font-size:.8rem;color:#e6edf3;background:#21262d;border:1px solid #30363d;
-  border-radius:6px;padding:.4rem .7rem;cursor:pointer}
-button.copy:hover{background:#30363d}
-.row .npub{font-family:ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all}
-.row button.copy{flex:none;margin-left:.5rem}
-.muted{color:#8b949e;font-size:.85rem}
-.log{font-family:ui-monospace,monospace;font-size:.75rem;line-height:1.5;max-height:16rem;overflow:auto;
-  white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1117;border:1px solid #30363d;
-  border-radius:6px;padding:.5rem .65rem}
-.log div{padding:.1rem 0}
+.connect .addr{flex:1 1 16rem;min-width:0}
+.connect .addr .label{color:var(--muted);font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;margin-bottom:.45rem}
+.addr-text{display:block;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.78rem;
+  line-height:1.5;overflow-wrap:anywhere;word-break:break-all;white-space:normal;color:var(--ink);
+  background:var(--chalk);border:1px solid var(--hair);padding:.6rem .7rem}
+.actions{display:flex;gap:.5rem;margin-top:.65rem;flex-wrap:wrap}
+button.copy{font:inherit;font-size:.76rem;letter-spacing:.02em;color:var(--on-ink);background:var(--ink);
+  border:1px solid var(--ink);padding:.45rem .75rem;cursor:pointer}
+button.copy:hover{background:var(--ink-hover);border-color:var(--ink-hover)}
+.row button.copy{flex:none;margin-left:.5rem;font-size:.7rem;padding:.25rem .55rem}
+.row .npub{font-family:ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all;text-align:right}
+.log{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.74rem;line-height:1.6;
+  max-height:16rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);
+  color:var(--on-ink);padding:.75rem .85rem}
+.log div{padding:.08rem 0}
+.foot{max-width:56rem;margin:0 auto;padding:1rem 1.5rem 2.5rem;display:flex;justify-content:space-between;
+  gap:1rem;flex-wrap:wrap;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
+  border-top:1px solid var(--hair)}
 </style>
 </head>
 <body>
-<h1 id="title">NutShell Mint</h1>
-<p class="sub">This is your mint's address for wallets, with its live Lightning status. The Cashu API is public; this page is behind the Umbrel login.</p>
-<div id="banner">Checking…</div>
-<div class="card" style="margin-bottom:1rem">
-  <h2>Wallet connection</h2>
-  <div id="connect" class="connect"></div>
-</div>
-<div class="grid">
-  <div class="card"><h2>Mint</h2><div id="mint"></div></div>
-  <div class="card"><h2>LND backend</h2><div id="lnd"></div></div>
-</div>
-<div class="grid" style="margin-top:1rem">
-  <div class="card"><h2>Recent activity</h2><div id="activity"></div></div>
-  <div class="card"><h2>Keysets</h2><div id="keysets"></div></div>
-</div>
-<div class="card" style="margin-top:1rem"><h2>Warnings and errors</h2><div id="log"></div></div>
+<header class="nav">
+  <div class="nav-inner">
+    <img class="nav-logo" src="/cashu-logo.png" width="28" height="28" alt="">
+    <span class="nav-word">Cashu</span>
+    <span class="nav-rule"></span>
+    <span class="nav-tag">mint status</span>
+  </div>
+</header>
+<main class="shell">
+  <section class="hero">
+    <h1 id="title">NutShell Mint</h1>
+    <p class="deck">This is your mint's address for wallets, with its live Lightning status. The Cashu API is public; this page is behind the Umbrel login.</p>
+    <p class="note">Cashu - Chaumian ecash for bitcoin</p>
+  </section>
+  <div id="banner" class="banner">Checking...</div>
+  <div class="card">
+    <h2>Wallet connection</h2>
+    <div id="connect" class="connect"></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Mint</h2><div id="mint"></div></div>
+    <div class="card"><h2>LND backend</h2><div id="lnd"></div></div>
+  </div>
+  <div class="grid">
+    <div class="card"><h2>Recent activity</h2><div id="activity"></div></div>
+    <div class="card"><h2>Keysets</h2><div id="keysets"></div></div>
+  </div>
+  <div class="card"><h2>Warnings and errors</h2><div id="log"></div></div>
+</main>
+<footer class="foot">
+  <span>This page is behind the Umbrel login</span>
+  <span>The Cashu API is public</span>
+</footer>
 <script src="/qr.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
+// The Cashu mark, drawn in the QR centre and shown in the nav. Same origin, so
+// the page keeps default-src 'self' and needs no network access.
+const LOGO = new Image();
+LOGO.addEventListener('load', () => refresh());
+LOGO.src = '/cashu-logo.png';
 function row(k, v, cls) {
   const d = document.createElement('div'); d.className = 'row';
   const a = document.createElement('span'); a.textContent = k;
@@ -396,20 +450,43 @@ function fallbackCopy(text, done) {
   try { document.execCommand('copy'); done(); } catch (e) {}
   ta.remove();
 }
-function drawQR(text) {
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+function drawQR(text, logo) {
   if (typeof QRCode === 'undefined') return null;
   const qr = new QRCode(0, 2);           // 0 = auto type, 2 = error correction H
   qr.addData(text); qr.make();
   const canvas = document.createElement('canvas');
   const size = 360, cell = size / qr.moduleCount;   // 2x for crisp rendering
   canvas.width = size; canvas.height = size;
-  canvas.setAttribute('aria-label', 'QR code for the mint address');
+  canvas.setAttribute('aria-label', 'QR code for the mint URL');
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, size, size);
   ctx.fillStyle = '#000000';
   for (let r = 0; r < qr.moduleCount; r++)
     for (let c = 0; c < qr.moduleCount; c++)
       if (qr.getModule(r, c)) ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5);
+  // Level H tolerates roughly 30% damage; the pad below covers about 11% of the
+  // area, so the logotype sits inside the correction budget. A wallet scan is
+  // the real proof, so keep the pad small rather than pretty.
+  if (logo && logo.complete && logo.naturalWidth) {
+    const pad = Math.round(size * 0.34), inner = Math.round(size * 0.28);
+    const px = Math.round((size - pad) / 2), ix = Math.round((size - inner) / 2);
+    ctx.fillStyle = '#ffffff';
+    roundRect(ctx, px, px, pad, pad, Math.round(size * 0.02)); ctx.fill();
+    ctx.save();
+    roundRect(ctx, ix, ix, inner, inner, Math.round(size * 0.02)); ctx.clip();
+    ctx.drawImage(logo, ix, ix, inner, inner);
+    ctx.restore();
+  }
   return canvas;
 }
 function timeText(sec) {
@@ -458,16 +535,19 @@ function renderConnection(onion) {
     p.textContent = 'The onion address is not available yet. It appears after the app has started once.';
     box.append(p); return;
   }
+  // Wallets need a URL, not a bare host name, so the QR and the copy button
+  // carry the same string a wallet can paste as its mint.
+  const mintUrl = 'http://' + onion;
   const qrw = document.createElement('div'); qrw.className = 'qr';
-  const canvas = drawQR(onion);
+  const canvas = drawQR(mintUrl, LOGO);
   if (canvas) qrw.append(canvas);
   const addr = document.createElement('div'); addr.className = 'addr';
-  const label = document.createElement('div'); label.className = 'label'; label.textContent = 'Tor address';
-  const text = document.createElement('code'); text.className = 'addr-text'; text.textContent = onion;
+  const label = document.createElement('div'); label.className = 'label'; label.textContent = 'Mint URL - Tor';
+  const text = document.createElement('code'); text.className = 'addr-text'; text.textContent = mintUrl;
   const actions = document.createElement('div'); actions.className = 'actions';
   const copy = document.createElement('button'); copy.className = 'copy'; copy.type = 'button';
-  copy.textContent = 'Copy address';
-  copy.addEventListener('click', () => copyText(onion, copy));
+  copy.textContent = 'Copy mint URL';
+  copy.addEventListener('click', () => copyText(mintUrl, copy, 'Copy mint URL'));
   actions.append(copy);
   addr.append(label, text, actions);
   box.append(qrw, addr);
@@ -479,7 +559,7 @@ async function refresh() {
     el('banner').textContent = d.ready
       ? 'Ready: Mint and LND are available.'
       : 'Not ready: check LND channels and inbound liquidity.';
-    el('banner').className = d.ready ? 'ok' : 'warn';
+    el('banner').className = 'banner ' + (d.ready ? 'ok' : 'warn');
     renderConnection(d.onion);
     if (d.mint && d.mint.name) el('title').textContent = d.mint.name;
     const m = el('mint'); m.replaceChildren();
@@ -509,7 +589,7 @@ async function refresh() {
     } else l.append(row('Error', d.lnd_error || 'unavailable', 'bad'));
     renderActivity(d.activity); renderKeysets(d.keysets); renderLog(d.log);
   } catch (e) {
-    el('banner').textContent = 'Status request failed.'; el('banner').className = 'bad';
+    el('banner').textContent = 'Status request failed.'; el('banner').className = 'banner bad';
   }
 }
 refresh(); setInterval(refresh, 15000);
@@ -544,6 +624,20 @@ class Handler(BaseHTTPRequestHandler):
             return
         self._send(200, body, "text/javascript; charset=utf-8", cache="public, max-age=3600")
 
+    def _send_logo(self):
+        # The Cashu mark, vendored in hooks/ and mounted read-only. Bounded so a
+        # replaced file cannot make the status container serve something large.
+        try:
+            with open(LOGO_FILE, "rb") as handle:
+                body = handle.read(65537)
+        except OSError:
+            self._send(404, b"Not found", "text/plain")
+            return
+        if len(body) > 65536 or not body.startswith(b"\x89PNG\r\n\x1a\n"):
+            self._send(404, b"Not found", "text/plain")
+            return
+        self._send(200, body, "image/png", cache="public, max-age=3600")
+
     def do_GET(self):
         path = self.path.split("?", 1)[0]
         if path == "/api/status":
@@ -551,6 +645,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, body, "application/json")
         elif path == "/qr.js":
             self._send_qr_js()
+        elif path == "/cashu-logo.png":
+            self._send_logo()
         elif path == "/status" or path == "/":
             self._send(200, PAGE.encode(), "text/html; charset=utf-8")
         else:

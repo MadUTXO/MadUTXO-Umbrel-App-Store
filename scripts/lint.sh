@@ -1080,8 +1080,8 @@ if ! grep -Fq "copy.addEventListener" "$NUTSHELL_STATUS"; then
   echo "FAIL: nutshell landing page must offer a copy button for the onion address"
   exit 1
 fi
-if ! grep -Fq 'drawQR(onion)' "$NUTSHELL_STATUS"; then
-  echo "FAIL: nutshell landing page must render a QR code for the onion address"
+if ! grep -Fq 'drawQR(mintUrl, LOGO)' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell landing page must render a QR code for the mint URL"
   exit 1
 fi
 # The page is a Python string holding JavaScript, so a Python-style block
@@ -1285,6 +1285,55 @@ if ! grep -Fq 'absolute_redirect off;' "$NUTSHELL_NGINX"; then
   exit 1
 fi
 echo "✓ nutshell settings sanitiser, read-only activity and bounded log"
+
+# 0.22.1-8 visual identity: one vendored Cashu mark, served same-origin, drawn
+# inside the QR at level H and embedded in the Umbrel icon the same way
+# madutxo-liquid-electrs embeds its badge (clipped image plus a ring).
+NUTSHELL_LOGO="$ROOT/madutxo-nutshell/hooks/cashu-logo.png"
+NUTSHELL_ICON="$ROOT/madutxo-nutshell/icon.svg"
+if [ ! -s "$NUTSHELL_LOGO" ]; then
+  echo "FAIL: nutshell hooks/cashu-logo.png missing"
+  exit 1
+fi
+if [ "$(od -An -tx1 -N8 "$NUTSHELL_LOGO" | tr -d ' \n')" != "89504e470d0a1a0a" ]; then
+  echo "FAIL: nutshell Cashu mark must be a PNG"
+  exit 1
+fi
+if [ "$(wc -c < "$NUTSHELL_LOGO")" -gt 65536 ]; then
+  echo "FAIL: nutshell Cashu mark must stay under 64 KB"
+  exit 1
+fi
+if ! yq eval '.services.status.volumes[]' "$NUTSHELL_COMPOSE" | grep -q 'cashu-logo.png:/cashu-logo.png:ro'; then
+  echo "FAIL: nutshell status must mount hooks/cashu-logo.png read-only"
+  exit 1
+fi
+if ! grep -Fq 'location = /cashu-logo.png' "$NUTSHELL_NGINX"; then
+  echo "FAIL: nutshell nginx must route /cashu-logo.png"
+  exit 1
+fi
+for needle in cashu-logo.png drawImage roundRect LOGO_FILE; do
+  if ! grep -Fq "$needle" "$NUTSHELL_STATUS"; then
+    echo "FAIL: nutshell status is missing $needle (Cashu mark in nav and QR)"
+    exit 1
+  fi
+done
+if ! grep -Fq "const mintUrl = 'http://' + onion" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell QR must encode the full http mint URL, not a bare onion"
+  exit 1
+fi
+if ! grep -Fq 'xlink:href="data:image/png;base64,' "$NUTSHELL_ICON"; then
+  echo "FAIL: nutshell icon must embed the Cashu mark as a data URI"
+  exit 1
+fi
+if grep -qE 'xlink:href="https?://' "$NUTSHELL_ICON"; then
+  echo "FAIL: nutshell icon must not load a remote image"
+  exit 1
+fi
+if [ "$(sed -n 's/.*xlink:href="data:image\/png;base64,\(.*\)".*/\1/p' "$NUTSHELL_ICON")" != "$(base64 < "$NUTSHELL_LOGO" | tr -d '\n')" ]; then
+  echo "FAIL: nutshell icon badge is not the vendored Cashu logo"
+  exit 1
+fi
+echo "✓ nutshell Cashu mark in the icon, the nav and the QR centre"
 # The page is Python holding JavaScript plus a JSON payload, and 0.22.1-6
 # shipped a browser-only syntax error. Parse both in CI when the toolchain has
 # the interpreter; the dev box may not.

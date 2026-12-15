@@ -211,6 +211,7 @@ services:
       - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
       - ${APP_DATA_DIR}/hooks/status.py:/status.py:ro
       - ${APP_DATA_DIR}/hooks/qr.js:/qr.js:ro
+      - ${APP_DATA_DIR}/hooks/cashu-logo.png:/cashu-logo.png:ro
     environment:
       - HOME=/data
       - PYTHONDONTWRITEBYTECODE=1

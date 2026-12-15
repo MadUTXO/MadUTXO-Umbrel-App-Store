@@ -31,6 +31,10 @@ description: >-
   it.
 releaseNotes: >-
   0.22.1-8:
+  - The landing page now follows the Cashu project's look: light paper, hairline
+    rules, the Cashu mark in the header and in the centre of the QR code, and
+    the same mark in the app icon. The QR encodes the full mint URL over Tor, so
+    a wallet can use it directly instead of retyping the address.
   - The landing page now shows what the mint has been doing: recent mints and
     melts with amount, state and time, 24-hour totals, the outstanding ecash
     against the MINT_MAX_BALANCE cap, the active keyset and its input fee, and
