@@ -77,5 +77,3 @@ jobs:
         continue-on-error: true
         with:
           image: 'ghcr.io/madutxo/onionator:0.1.11@sha256:b1d0aa11f771d860edb01f2801f1a127f9e871e09514932f5794a674bd1637be'
-
-          if-no-files-found: ignore

@@ -58,5 +58,3 @@ jobs:
         continue-on-error: true
         with:
           image: 'ghcr.io/madutxo/routstrd:0.5.15@sha256:ddfc3f661ca1f0bc4fe68412cfcf6385f7f2b747bb2fd7aba12ddd959f84c77d'
-
-          if-no-files-found: ignore

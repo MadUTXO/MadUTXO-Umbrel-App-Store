@@ -60,5 +60,3 @@ jobs:
         continue-on-error: true
         with:
           image: 'ghcr.io/madutxo/electrs-liquid:0.6.13@sha256:71c5ffdc19a7f6e6532cbf4b50fe8a5376e38b8c8910208484c002e956c95ac5'
-
-          if-no-files-found: ignore

@@ -72,8 +72,6 @@ jobs:
         with:
           image: ghcr.io/madutxo/torlink:1.11.16
 
-          if-no-files-found: ignore
-
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         # Supplemental: non-blocking, same rationale as the SBOM step.

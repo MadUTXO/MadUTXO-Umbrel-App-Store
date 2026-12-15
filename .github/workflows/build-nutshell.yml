@@ -72,8 +72,6 @@ jobs:
         with:
           image: ghcr.io/madutxo/nutshell:0.22.1-2
 
-          if-no-files-found: ignore
-
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:

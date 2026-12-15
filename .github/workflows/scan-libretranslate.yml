@@ -59,5 +59,3 @@ jobs:
         continue-on-error: true
         with:
           image: 'ghcr.io/madutxo/libretranslate:1.9.16@sha256:6254ea0298fb88678d722a05065dd57424b5d4bc984fb3e8a9909b60179bca96'
-
-          if-no-files-found: ignore
