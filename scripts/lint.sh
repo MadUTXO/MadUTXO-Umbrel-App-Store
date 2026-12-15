@@ -613,6 +613,27 @@ echo "✓ routstrd API whitelist present"
 if ! grep -q "dataRoot: data" "$ROUTSTRD_APP"; then echo "FAIL: routstrd missing storage.dataRoot"; exit 1; fi
 echo "✓ routstrd storage root"
 
+# LL-01: nginx rewrites a local redirect target into an absolute URL built from
+# $scheme. Umbrel's gateway terminates TLS and forwards plain HTTP, so that
+# becomes http:// and drops the browser off its https URL. Redirects must stay
+# relative; see docs/LESSONS.md.
+ROUTSTRD_NGINX="$ROOT/madutxo-routstrd/router/nginx.conf"
+if ! grep -qE '^[[:space:]]*absolute_redirect[[:space:]]+off;' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd nginx must set absolute_redirect off (https would downgrade to http)"
+  exit 1
+fi
+echo "✓ routstrd redirects stay relative"
+if grep -nE 'return 30[0-9][[:space:]]+https?://' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd nginx returns an absolute redirect; use a local path"
+  exit 1
+fi
+echo "✓ routstrd no absolute redirects"
+if ! grep -qE 'return 302 /terminal/;' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd entry redirect must stay the local path /terminal/"
+  exit 1
+fi
+echo "✓ routstrd entry redirect is local"
+
 echo "--- rustdesk-server checks ---"
 RUSTDESK_COMPOSE="$ROOT/madutxo-rustdesk-server/docker-compose.yml"
 RUSTDESK_APP="$ROOT/madutxo-rustdesk-server/umbrel-app.yml"
