@@ -100,6 +100,7 @@ services:
       - ${APP_DATA_DIR}/data:/data
       - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
       - ${APP_DATA_DIR}/hooks/entrypoint.sh:/entrypoint.sh:ro
+      - ${APP_DATA_DIR}/hooks/run-mint.py:/run-mint.py:ro
     environment:
       - TZ=${TZ:-UTC}
       - HOME=/data

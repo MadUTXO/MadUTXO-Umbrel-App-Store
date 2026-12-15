@@ -827,6 +827,7 @@ NUTSHELL_COMPOSE="$ROOT/madutxo-nutshell/docker-compose.yml"
 NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
 NUTSHELL_HOOK="$ROOT/madutxo-nutshell/hooks/pre-start"
 NUTSHELL_ENTRYPOINT="$ROOT/madutxo-nutshell/hooks/entrypoint.sh"
+NUTSHELL_LAUNCHER="$ROOT/madutxo-nutshell/hooks/run-mint.py"
 NUTSHELL_BAKERY="$ROOT/madutxo-nutshell/hooks/bakery.sh"
 NUTSHELL_DOCKERFILE="$ROOT/madutxo-nutshell/Dockerfile"
 NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
@@ -834,6 +835,7 @@ NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
 [ -f "$NUTSHELL_APP" ] || { echo "FAIL: nutshell manifest missing"; exit 1; }
 [ -x "$NUTSHELL_HOOK" ] || { echo "FAIL: nutshell hooks/pre-start missing or not executable"; exit 1; }
 [ -s "$NUTSHELL_ENTRYPOINT" ] || { echo "FAIL: nutshell hooks/entrypoint.sh missing"; exit 1; }
+[ -s "$NUTSHELL_LAUNCHER" ] || { echo "FAIL: nutshell hooks/run-mint.py missing"; exit 1; }
 [ -s "$NUTSHELL_BAKERY" ] || { echo "FAIL: nutshell hooks/bakery.sh missing"; exit 1; }
 [ -s "$NUTSHELL_DOCKERFILE" ] || { echo "FAIL: nutshell Dockerfile missing"; exit 1; }
 [ -s "$NUTSHELL_BUILD" ] || { echo "FAIL: build-nutshell.yml missing"; exit 1; }
@@ -915,26 +917,18 @@ for name in $(yq eval '.environment[].name' "$NUTSHELL_APP"); do
     fi
   done
 done
-for expected in \
-  'MINT_INFO_NAME=${MINT_INFO_NAME:-NutShell Mint}' \
-  'MINT_INFO_DESCRIPTION=${MINT_INFO_DESCRIPTION:-A Cashu mint on your Umbrel Lightning node.}' \
-  'MINT_INFO_CONTACT=${MINT_INFO_CONTACT:-[]}' \
-  'MINT_MAX_MINT_BOLT11_SAT=${MINT_MAX_MINT_BOLT11_SAT:-10000}' \
-  'MINT_MAX_MELT_BOLT11_SAT=${MINT_MAX_MELT_BOLT11_SAT:-10000}' \
-  'MINT_MAX_BALANCE=${MINT_MAX_BALANCE:-100000}' \
-  'MINT_INPUT_FEE_PPK=${MINT_INPUT_FEE_PPK:-100}' \
-  'MINT_RATE_LIMIT=${MINT_RATE_LIMIT:-true}' \
-  'MINT_GLOBAL_RATE_LIMIT_PER_MINUTE=${MINT_GLOBAL_RATE_LIMIT_PER_MINUTE:-600}' \
-  'MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE=${MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE:-120}' \
-  'MINT_WATCHDOG_ENABLED=${MINT_WATCHDOG_ENABLED:-false}' \
-  'MINT_WATCHDOG_IGNORE_MISMATCH=${MINT_WATCHDOG_IGNORE_MISMATCH:-false}' \
-  'LOG_LEVEL=${LOG_LEVEL:-INFO}'; do
-  if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qxF "$expected"; then
-    echo "FAIL: nutshell mint environment missing default: $expected"
-    exit 1
-  fi
+for name in $(yq eval '.environment[].name' "$NUTSHELL_APP"); do
+  want=$(yq eval ".environment[] | select(.name == \"$name\") | .default" "$NUTSHELL_APP")
+  for svc in $(yq eval ".environment[] | select(.name == \"$name\") | .services[]" "$NUTSHELL_APP"); do
+    got=$(yq eval ".services.$svc.environment[]" "$NUTSHELL_COMPOSE" 2>/dev/null \
+      | sed -n "s/^$name=\${$name:-\(.*\)}\$/\1/p" | head -1)
+    if [ "$got" != "$want" ]; then
+      echo "FAIL: nutshell $name in $svc falls back to '$got', manifest declares '$want'"
+      exit 1
+    fi
+  done
 done
-echo "✓ nutshell settings are mapped into the mint with their declared defaults"
+echo "✓ nutshell settings are mapped into every declared service with the manifest defaults"
 # NS-17: every NutShell database must be an absolute path under /data. The
 # upstream defaults for the mint and auth ledgers are the relative "data/mint",
 # which resolves inside the read-only /app and kills the mint at startup.
@@ -980,9 +974,13 @@ if ! grep -q 'MINT_INFO_URLS' "$NUTSHELL_ENTRYPOINT"; then
   echo "FAIL: nutshell entrypoint must publish the onion in MINT_INFO_URLS"
   exit 1
 fi
-if ! grep -q 'MINT_INFO_CONTACT' "$NUTSHELL_ENTRYPOINT" || \
-  ! grep -q 'json.loads' "$NUTSHELL_ENTRYPOINT"; then
-  echo "FAIL: nutshell entrypoint must normalise MINT_INFO_CONTACT before Nutshell parses it"
+if ! grep -q 'MINT_INFO_CONTACT' "$NUTSHELL_LAUNCHER" || \
+  ! grep -q 'json.loads' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must normalise MINT_INFO_CONTACT before Nutshell parses it"
+  exit 1
+fi
+if ! grep -q 'python3 /run-mint.py' "$NUTSHELL_ENTRYPOINT"; then
+  echo "FAIL: nutshell entrypoint must run hooks/run-mint.py"
   exit 1
 fi
 if ! grep -q 'bakemacaroon' "$NUTSHELL_BAKERY"; then
@@ -1202,6 +1200,74 @@ if ! grep -Fq '/status' "$NUTSHELL_APP"; then
   exit 1
 fi
 echo "✓ nutshell status dashboard and LND readiness gate"
+
+# 0.22.1-8 / NS-19: a saved setting that was cleared arrives as "". Pydantic
+# rejects "" for an int or a bool and loguru rejects an unknown level, so the
+# mint restart-looped. The launcher replaces unusable values with the declared
+# default; those literals must match the manifest.
+if ! yq eval '.services.mint.volumes[]' "$NUTSHELL_COMPOSE" | grep -q 'run-mint.py:/run-mint.py:ro'; then
+  echo "FAIL: nutshell mint must mount hooks/run-mint.py read-only"
+  exit 1
+fi
+for name in MINT_INFO_NAME MINT_INFO_DESCRIPTION MINT_MAX_MINT_BOLT11_SAT \
+  MINT_MAX_MELT_BOLT11_SAT MINT_MAX_BALANCE MINT_INPUT_FEE_PPK \
+  MINT_GLOBAL_RATE_LIMIT_PER_MINUTE MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE \
+  MINT_RATE_LIMIT MINT_WATCHDOG_ENABLED MINT_WATCHDOG_IGNORE_MISMATCH; do
+  want=$(yq eval ".environment[] | select(.name == \"$name\") | .default" "$NUTSHELL_APP")
+  if ! grep -Fq "\"$name\": \"$want\"" "$NUTSHELL_LAUNCHER"; then
+    echo "FAIL: nutshell launcher default for $name is not the manifest value '$want'"
+    exit 1
+  fi
+done
+LOG_LEVEL_DEFAULT=$(yq eval '.environment[] | select(.name == "LOG_LEVEL") | .default' "$NUTSHELL_APP")
+if ! grep -Fq "raw = \"$LOG_LEVEL_DEFAULT\"" "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher LOG_LEVEL fallback must be the manifest default"
+  exit 1
+fi
+if ! grep -Fq 'LOG_LEVELS' "$NUTSHELL_LAUNCHER" || \
+  ! grep -Fq 'KEEP_LEVELS = ("WARNING", "ERROR", "CRITICAL")' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must validate LOG_LEVEL and persist warnings and errors only"
+  exit 1
+fi
+if ! grep -Fq 'LOG_MAX_BYTES = 1024 * 1024' "$NUTSHELL_LAUNCHER" || \
+  ! grep -Fq '0o600' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must bound its log at 1 MiB and create it 0600"
+  exit 1
+fi
+if ! grep -Fq 'send_signal' "$NUTSHELL_LAUNCHER" || \
+  ! grep -Fq 'proc.wait()' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must forward signals and exit with the mint's code"
+  exit 1
+fi
+if ! grep -Eq 'mkdir -p .*\$\{DATA\}/logs' "$NUTSHELL_HOOK"; then
+  echo "FAIL: nutshell pre-start must create the log directory"
+  exit 1
+fi
+echo "✓ nutshell settings sanitiser and bounded log"
+# The page is Python holding JavaScript plus a JSON payload, and 0.22.1-6
+# shipped a browser-only syntax error. Parse both in CI when the toolchain has
+# the interpreter; the dev box may not.
+if command -v python3 >/dev/null 2>&1; then
+  python3 - "$NUTSHELL_STATUS" "$NUTSHELL_LAUNCHER" <<'PY'
+import sys
+
+for path in sys.argv[1:]:
+    with open(path, encoding="utf-8") as handle:
+        compile(handle.read(), path, "exec")
+print("python hooks compile")
+PY
+fi
+if command -v node >/dev/null 2>&1; then
+  JS_TMP="$(mktemp)" || { echo "FAIL: cannot create a temp file for node --check"; exit 1; }
+  awk '/^<script>$/{injs=1;next} /^<\/script>$/{injs=0} injs' "$NUTSHELL_STATUS" > "$JS_TMP"
+  if ! node --check "$JS_TMP" >/dev/null 2>&1; then
+    rm -f "$JS_TMP"
+    echo "FAIL: nutshell status page JavaScript does not parse"
+    exit 1
+  fi
+  rm -f "$JS_TMP"
+  echo "✓ nutshell status page JavaScript parses"
+fi
 
 echo "--- LibreTranslate guard checks ---"
 sh "$ROOT/scripts/lint-libretranslate.sh" || exit 1

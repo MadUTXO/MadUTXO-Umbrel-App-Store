@@ -2,9 +2,9 @@
 set -eu
 
 DATA="${APP_DATA_DIR}/data"
-mkdir -p "${DATA}/mint" "${DATA}/auth" "${DATA}/.cashu"
+mkdir -p "${DATA}/mint" "${DATA}/auth" "${DATA}/.cashu" "${DATA}/logs"
 chown -R 1000:1000 "${DATA}"
-chmod 700 "${DATA}" "${DATA}/mint" "${DATA}/auth" "${DATA}/.cashu"
+chmod 700 "${DATA}" "${DATA}/mint" "${DATA}/auth" "${DATA}/.cashu" "${DATA}/logs"
 if [ -f "${DATA}/.cashu/.env" ]; then
   chmod 600 "${DATA}/.cashu/.env"
 fi

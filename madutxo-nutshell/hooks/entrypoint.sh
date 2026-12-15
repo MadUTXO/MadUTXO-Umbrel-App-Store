@@ -24,36 +24,9 @@ if [ -s "${DATA_DIR}/onion" ]; then
   esac
 fi
 
-# Nutshell parses MINT_INFO_CONTACT as JSON at startup, so an empty or mistyped
-# value in App Settings would stop the mint. Normalise it to a valid NUT-06
-# list and fall back to no contact instead of refusing to start.
-MINT_INFO_CONTACT="$(python - <<'PY'
-import json
-import os
-import sys
-
-raw = os.environ.get("MINT_INFO_CONTACT") or "[]"
-try:
-    value = json.loads(raw)
-    valid = isinstance(value, list) and all(
-        isinstance(pair, list)
-        and len(pair) == 2
-        and all(isinstance(field, str) and field.strip() for field in pair)
-        for pair in value
-    )
-except Exception:
-    valid = False
-if not valid:
-    print(
-        "mint: MINT_INFO_CONTACT is empty or malformed; publishing no contact",
-        file=sys.stderr,
-    )
-    print("[]")
-else:
-    print(json.dumps(value))
-PY
-)"
-export MINT_INFO_CONTACT
-
+# 0.22.1-8: run-mint.py validates every setting that can stop start-up (an
+# empty or mistyped value is replaced with the declared default), starts the
+# mint, forwards signals and keeps a bounded warning/error log for the status
+# page. Keeping that logic in one Python file avoids a second parser here.
 cd /app
-exec python -m cashu.mint
+exec python3 /run-mint.py
