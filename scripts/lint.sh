@@ -1284,6 +1284,17 @@ for needle in LOG_TAIL_BYTES LOG_TAIL_LINES renderActivity renderKeysets renderL
     exit 1
   fi
 done
+# The warning pane sits with the Mint and LND cards and shows its whole tail:
+# a card at the bottom of the page needed scrolling to read, and an inner
+# scrollbox hid lines from a page that already scrolls.
+if grep -Fq 'max-height:16rem' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell warning pane must not scroll inside its card"
+  exit 1
+fi
+if ! awk '/Warnings and errors/{w=NR} /Recent activity/{a=NR} END{exit !(w && a && w<a)}' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell warnings must sit above the recent activity cards"
+  exit 1
+fi
 if ! grep -Fq '/tmp:size=32m' "$NUTSHELL_COMPOSE"; then
   echo "FAIL: nutshell status needs /tmp headroom for the database copy"
   exit 1

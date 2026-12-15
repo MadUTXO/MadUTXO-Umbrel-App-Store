@@ -412,6 +412,14 @@ h1{font-size:clamp(1.7rem,3.4vw,2.4rem);line-height:1.1;letter-spacing:-.025em;f
 .banner.warn{color:var(--warn)}
 .banner.bad{color:var(--bad)}
 .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1rem}
+/* Mint and LND on the left, the warning pane beside both of them: the log is
+   readable without scrolling past the activity cards. */
+.dash{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:1rem;align-items:start}
+.dash .side{grid-column:2;grid-row:1 / span 2}
+@media (max-width:48rem){
+  .dash{grid-template-columns:minmax(0,1fr)}
+  .dash .side{grid-column:1;grid-row:auto}
+}
 .card{background:var(--paper);border:1px solid var(--hair);padding:1.1rem 1.15rem}
 .card h2{margin:0 0 .8rem;font-size:.66rem;font-weight:500;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
 .row{display:flex;justify-content:space-between;gap:1rem;padding:.45rem 0;font-size:.86rem}
@@ -435,8 +443,8 @@ button.copy:hover{background:var(--ink-hover);border-color:var(--ink-hover)}
 .row button.copy{flex:none;margin-left:.5rem;font-size:.7rem;padding:.25rem .55rem}
 .row .npub{font-family:ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all;text-align:right}
 .log{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.74rem;line-height:1.6;
-  max-height:16rem;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);
-  color:var(--on-ink);padding:.75rem .85rem}
+  white-space:pre-wrap;overflow-wrap:anywhere;background:var(--ink);
+  color:var(--on-ink);padding:.85rem .95rem}
 .log div{padding:.08rem 0}
 .foot{max-width:56rem;margin:0 auto;padding:1rem 1.5rem 2.5rem;display:flex;justify-content:space-between;
   gap:1rem;flex-wrap:wrap;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);
@@ -463,15 +471,15 @@ button.copy:hover{background:var(--ink-hover);border-color:var(--ink-hover)}
     <h2>Wallet connection</h2>
     <div id="connect" class="connect"></div>
   </div>
-  <div class="grid">
+  <div class="dash">
     <div class="card"><h2>Mint</h2><div id="mint"></div></div>
+    <div class="card side"><h2>Warnings and errors</h2><div id="log"></div></div>
     <div class="card"><h2>LND backend</h2><div id="lnd"></div></div>
   </div>
   <div class="grid">
     <div class="card"><h2>Recent activity</h2><div id="activity"></div></div>
     <div class="card"><h2>Keysets</h2><div id="keysets"></div></div>
   </div>
-  <div class="card"><h2>Warnings and errors</h2><div id="log"></div></div>
 </main>
 <footer class="foot">
   <span>This page is behind the Umbrel login</span>
