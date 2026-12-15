@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-8"
+version: "0.22.1-9"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -30,6 +30,16 @@ description: >-
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-9:
+  - The activity and keyset cards now work. They failed with "unable to open
+    database file" because the mint leaves only its database on disk between
+    requests, and a read-only open of a WAL database still has to create a small
+    index file beside it, which the read-only data mount refuses. The page now
+    reads its own copy of the database, so the app's data stays mounted
+    read-only and the cards keep working as the mint writes.
+  - The cards also follow the 0.22.1 database layout, where a quote reports its
+    state in one column instead of the removed paid and issued flags.
+  - No image change: the landing page and configuration only.
   0.22.1-8:
   - The landing page now follows the Cashu project's look: light paper, hairline
     rules, the Cashu mark in the header and in the centre of the QR code, and

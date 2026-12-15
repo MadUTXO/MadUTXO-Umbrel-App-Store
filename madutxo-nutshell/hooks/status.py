@@ -9,7 +9,9 @@ macaroon with info:read/offchain:read only.
 import json
 import os
 import re
+import shutil
 import sqlite3
+import threading
 import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -31,6 +33,8 @@ LOGO_FILE = os.environ.get("LOGO_FILE", "/cashu-logo.png")
 LOG_TAIL_BYTES = 65536
 LOG_TAIL_LINES = 60
 MAX_LINE = 400
+DB_SCRATCH = "/tmp/mint-db"
+DB_COPY_MAX = 8 * 1024 * 1024
 
 
 def to_int(value):
@@ -168,43 +172,107 @@ def mint_status():
     }
 
 
-def db_query(sql, params=()):
-    """Run one read-only query against the mint's own database.
+_db_lock = threading.Lock()
+_db_copy = {"signature": None, "path": None}
 
-    mode=ro means SQLite cannot create, convert or checkpoint anything. A WAL
-    database is readable this way when its -shm and -wal files exist, which they
-    do while the mint runs. The connection lives only for this query and the
-    column list is always explicit: keysets.seed, melt_quotes.proof and the
-    bolt11 invoices are never read.
+
+def db_signature():
+    """Describe the database as the writer last left it."""
+    parts = []
+    for suffix in ("", "-wal"):
+        try:
+            stat = os.stat(MINT_DB + suffix)
+        except OSError:
+            parts.append("-")
+        else:
+            parts.append("%d:%d" % (stat.st_size, stat.st_mtime_ns))
+    return "|".join(parts)
+
+
+def db_snapshot():
+    """Return this container's own copy of the mint database.
+
+    The mint keeps SQLite in WAL mode and leaves only mint.sqlite3 on disk
+    between requests: it checkpoints and drops -shm and -wal when its connection
+    closes. A read-only open still has to build the wal-index beside the file,
+    and /data is mounted read-only here, so `mode=ro` on the mint's own file
+    fails with "unable to open database file" (measured on 0.22.1-8).
+
+    Copying the database, and its log when one is present, into tmpfs keeps
+    /data read-only, hands SQLite a writable copy it can recover against, and
+    includes commits the mint has not checkpointed yet. The copy is reused until
+    the source changes; it is never written back. Callers hold _db_lock, so a
+    copy is never made underneath a reader.
     """
     if not os.path.isfile(MINT_DB):
         raise RuntimeError("mint database not created yet")
-    connection = sqlite3.connect("file:" + MINT_DB + "?mode=ro", uri=True, timeout=2.0)
+    signature = db_signature()
+    if _db_copy["signature"] == signature and os.path.isfile(_db_copy["path"] or ""):
+        return _db_copy["path"]
+    total = 0
+    for suffix in ("", "-wal"):
+        try:
+            total += os.path.getsize(MINT_DB + suffix)
+        except OSError:
+            pass
+    if total > DB_COPY_MAX:
+        raise RuntimeError(
+            "mint database is %d KB; the page copies at most %d KB"
+            % (total // 1024, DB_COPY_MAX // 1024)
+        )
+    os.makedirs(DB_SCRATCH, mode=0o700, exist_ok=True)
+    target = os.path.join(DB_SCRATCH, "mint.sqlite3")
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            os.unlink(target + suffix)
+        except OSError:
+            pass
+    shutil.copyfile(MINT_DB, target)
     try:
-        connection.row_factory = sqlite3.Row
-        return [dict(row) for row in connection.execute(sql, params).fetchall()]
-    finally:
-        connection.close()
+        shutil.copyfile(MINT_DB + "-wal", target + "-wal")
+    except OSError:
+        pass
+    os.chmod(target, 0o600)
+    _db_copy["signature"] = signature
+    _db_copy["path"] = target
+    return target
 
 
-def quote_state(kind, item):
-    state = str(item.get("state") or "").strip().lower()
-    if state:
-        return state
-    if kind == "mint":
-        if to_int(item.get("issued")):
-            return "issued"
-        return "paid" if to_int(item.get("paid")) else "unpaid"
-    return "paid" if to_int(item.get("paid")) else "unpaid"
+def db_query(sql, params=()):
+    """Run one read-only query against the copied database.
+
+    The lock is held for the copy, the connection and the query, so no request
+    can truncate a copy another one is reading. The SQL is always a SELECT with
+    an explicit column list: keysets.seed, melt_quotes.proof and the bolt11
+    invoices are never read.
+    """
+    with _db_lock:
+        try:
+            connection = sqlite3.connect(db_snapshot(), timeout=2.0)
+        except sqlite3.DatabaseError:
+            # A copy taken while the mint was checkpointing can be torn. Drop it
+            # so the next view re-copies instead of repeating the same error.
+            _db_copy["signature"] = None
+            raise
+        try:
+            connection.row_factory = sqlite3.Row
+            return [dict(row) for row in connection.execute(sql, params).fetchall()]
+        finally:
+            connection.close()
+
+
+def quote_state(item):
+    # 0.22.1 replaced paid and issued with state (migrations m032 and m037).
+    return str(item.get("state") or "").strip().lower() or "unknown"
 
 
 def activity():
     mint_rows = db_query(
-        "SELECT created_time, amount, unit, paid, issued, state "
+        "SELECT created_time, amount, unit, state "
         "FROM mint_quotes ORDER BY CAST(created_time AS INTEGER) DESC LIMIT 10"
     )
     melt_rows = db_query(
-        "SELECT created_time, amount, unit, paid, state "
+        "SELECT created_time, amount, unit, state "
         "FROM melt_quotes ORDER BY CAST(created_time AS INTEGER) DESC LIMIT 10"
     )
     rows = []
@@ -216,7 +284,7 @@ def activity():
                     "at": to_int(item.get("created_time")) or None,
                     "amount": to_int(item.get("amount")),
                     "unit": str(item.get("unit") or "sat"),
-                    "state": quote_state(kind, item),
+                    "state": quote_state(item),
                 }
             )
     rows.sort(key=lambda entry: entry["at"] or 0, reverse=True)

@@ -185,7 +185,8 @@ services:
       - ALL
     read_only: true
     tmpfs:
-      - /tmp:size=16m
+      # The reader keeps a copy of the mint database here; see db_snapshot().
+      - /tmp:size=32m
     mem_limit: 128m
     pids_limit: 64
     expose:

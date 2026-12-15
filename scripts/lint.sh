@@ -1248,16 +1248,26 @@ if ! grep -Eq 'mkdir -p .*\$\{DATA\}/logs' "$NUTSHELL_HOOK"; then
   echo "FAIL: nutshell pre-start must create the log directory"
   exit 1
 fi
-# The read-only views must never write, and must never read key or proof
-# material from the mint database.
-if ! grep -Fq 'MINT_DB + "?mode=ro"' "$NUTSHELL_STATUS" || \
-  ! grep -Fq 'sqlite3.connect' "$NUTSHELL_STATUS" || \
-  ! grep -Fq 'uri=True' "$NUTSHELL_STATUS"; then
-  echo "FAIL: nutshell status must open the mint database with mode=ro"
+# The read-only views must never write, must never open the mint's own file,
+# and must never read key or proof material from the database. The mint leaves
+# only mint.sqlite3 between requests, and a read-only open of a WAL database
+# with no -shm beside it fails on the :ro mount, so the reader works on a copy.
+if ! grep -Fq 'DB_SCRATCH = "/tmp/mint-db"' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'shutil.copyfile(MINT_DB, target)' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'db_snapshot()' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must read a copy of the mint database in tmpfs"
+  exit 1
+fi
+if grep -Fq 'sqlite3.connect("file:" + MINT_DB' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must never open the read-only mint database directly"
   exit 1
 fi
 if grep -E '(INSERT|UPDATE|DELETE|DROP|ALTER|ATTACH|PRAGMA)' "$NUTSHELL_STATUS"; then
   echo "FAIL: nutshell status must not issue write or pragma SQL"
+  exit 1
+fi
+if grep 'SELECT' "$NUTSHELL_STATUS" | grep -q 'paid'; then
+  echo "FAIL: nutshell SQL must use state, which replaced paid and issued in 0.22.1"
   exit 1
 fi
 if grep 'SELECT' "$NUTSHELL_STATUS" | grep -Eiq 'seed|proof|request'; then
@@ -1274,6 +1284,10 @@ for needle in LOG_TAIL_BYTES LOG_TAIL_LINES renderActivity renderKeysets renderL
     exit 1
   fi
 done
+if ! grep -Fq '/tmp:size=32m' "$NUTSHELL_COMPOSE"; then
+  echo "FAIL: nutshell status needs /tmp headroom for the database copy"
+  exit 1
+fi
 if ! yq eval '.services.status.environment[]' "$NUTSHELL_COMPOSE" | grep -qx 'MINT_DB=/data/mint/mint.sqlite3' || \
   ! yq eval '.services.status.environment[]' "$NUTSHELL_COMPOSE" | grep -qx 'LOG_FILE=/data/logs/mint.log'; then
   echo "FAIL: nutshell status must read the database and log at their fixed /data paths"
