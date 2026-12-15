@@ -603,9 +603,10 @@ function renderConnection(onion) {
     p.textContent = 'The onion address is not available yet. It appears after the app has started once.';
     box.append(p); return;
   }
-  // Wallets need a URL, not a bare host name, so the QR and the copy button
-  // carry the same string a wallet can paste as its mint.
-  const mintUrl = 'http://' + onion;
+  // Wallets need a URL, not a bare host name. The status API already returns
+  // the full http:// address, so it is used as it arrives: prefixing it again
+  // produced http://http://<onion> and made the QR unusable (0.22.1-9).
+  const mintUrl = onion;
   const qrw = document.createElement('div'); qrw.className = 'qr';
   const canvas = drawQR(mintUrl, LOGO);
   if (canvas) qrw.append(canvas);

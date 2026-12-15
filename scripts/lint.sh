@@ -1331,8 +1331,12 @@ for needle in cashu-logo.png drawImage roundRect LOGO_FILE; do
     exit 1
   fi
 done
-if ! grep -Fq "const mintUrl = 'http://' + onion" "$NUTSHELL_STATUS"; then
-  echo "FAIL: nutshell QR must encode the full http mint URL, not a bare onion"
+if ! grep -Fq 'const mintUrl = onion;' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell must use the API's full http mint URL, never prefix it again"
+  exit 1
+fi
+if grep -Fq "'http://' + onion" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell would build http://http://<onion> again"
   exit 1
 fi
 if ! grep -Fq 'xlink:href="data:image/png;base64,' "$NUTSHELL_ICON"; then
