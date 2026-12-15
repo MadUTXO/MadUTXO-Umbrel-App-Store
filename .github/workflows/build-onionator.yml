@@ -36,7 +36,7 @@ jobs:
             -e GOTOOLCHAIN=local \
             -v "$PWD/madutxo-onionator:/src:ro" \
             -w /src \
-            golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280 \
+            golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 \
             sh -eu -c 'go install golang.org/x/vuln/cmd/govulncheck@v1.10.0 && govulncheck ./...'
 
       - name: Set up QEMU
@@ -52,7 +52,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.1.10
+      - name: Build and push 0.1.11
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -61,17 +61,17 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/onionator:0.1.10
+            ghcr.io/madutxo/onionator:0.1.11
           labels: |
             org.opencontainers.image.title=onionator
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
-            org.opencontainers.image.version=0.1.10
+            org.opencontainers.image.version=0.1.11
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: true
 
       - name: Report image digest
-        run: echo "onionator:0.1.10 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "onionator:0.1.11 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Ensure package is public
         continue-on-error: true
@@ -85,12 +85,12 @@ jobs:
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
-          image: ghcr.io/madutxo/onionator:0.1.10
+          image: ghcr.io/madutxo/onionator:0.1.11
 
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/onionator:0.1.10'
+          image-ref: 'ghcr.io/madutxo/onionator:0.1.11'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
