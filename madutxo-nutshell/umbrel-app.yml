@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-6"
+version: "0.22.1-7"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -28,6 +28,18 @@ description: >-
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-7:
+  - App Settings now take effect even before you save them. Umbrel only writes
+    settings you have saved, so on a fresh install the declared defaults never
+    reached the mint: the public name stayed "Cashu mint", the per-mint and
+    per-melt caps were off, the outstanding balance cap was off, and the rate
+    limits were the upstream 60/20 per minute instead of 600/120. The app now
+    passes every setting with its declared default as a fallback; a saved value
+    still wins.
+  - The landing page shows the configured mint name, the NUT-06 contact
+    (including your Nostr npub as the owner when one is published) and the
+    effective mint and melt limits.
+  - No image change: configuration and the status page only.
   0.22.1-6:
   - Fixed the landing page staying on "Checking…" and showing no values. A
     typo in the page's script made the browser reject the whole script, so
@@ -111,7 +123,7 @@ environment:
     services:
       - mint
     default: "[]"
-    note: 'JSON list of [method, value] pairs, for example [["nostr","npub1..."]]. Leave [] to publish no contact.'
+    note: 'NUT-06 contact list as a JSON array of [method, value] pairs. Publish your Nostr owner identity with [["nostr","npub1..."]]. Wallets show this contact; it identifies the operator, it does not prove ownership. Leave [] to publish no contact.'
   - name: MINT_MAX_MINT_BOLT11_SAT
     services:
       - mint

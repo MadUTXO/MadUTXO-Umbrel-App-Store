@@ -116,6 +116,24 @@ services:
       - MINT_LND_REST_CERT_VERIFY=TRUE
       - MINT_RATE_LIMIT_PROXY_TRUST=TRUE
       - MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2
+      # Umbrel only writes settings that were saved into its generated override,
+      # so the manifest defaults are placeholders that never reach a container
+      # on their own. Map every exposed setting with its manifest default as a
+      # fallback: an untouched install then runs the intended caps, while a
+      # saved value still wins through the override file.
+      - MINT_INFO_NAME=${MINT_INFO_NAME:-NutShell Mint}
+      - MINT_INFO_DESCRIPTION=${MINT_INFO_DESCRIPTION:-A Cashu mint on your Umbrel Lightning node.}
+      - MINT_INFO_CONTACT=${MINT_INFO_CONTACT:-[]}
+      - MINT_MAX_MINT_BOLT11_SAT=${MINT_MAX_MINT_BOLT11_SAT:-10000}
+      - MINT_MAX_MELT_BOLT11_SAT=${MINT_MAX_MELT_BOLT11_SAT:-10000}
+      - MINT_MAX_BALANCE=${MINT_MAX_BALANCE:-100000}
+      - MINT_INPUT_FEE_PPK=${MINT_INPUT_FEE_PPK:-100}
+      - MINT_RATE_LIMIT=${MINT_RATE_LIMIT:-true}
+      - MINT_GLOBAL_RATE_LIMIT_PER_MINUTE=${MINT_GLOBAL_RATE_LIMIT_PER_MINUTE:-600}
+      - MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE=${MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE:-120}
+      - MINT_WATCHDOG_ENABLED=${MINT_WATCHDOG_ENABLED:-false}
+      - MINT_WATCHDOG_IGNORE_MISMATCH=${MINT_WATCHDOG_IGNORE_MISMATCH:-false}
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
     networks:
       default: {}
       internal:

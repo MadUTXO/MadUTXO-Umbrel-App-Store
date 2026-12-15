@@ -108,11 +108,36 @@ def mint_status():
         response = client.get("/v1/info")
         response.raise_for_status()
         data = response.json()
+    # NUT-04/05 publish the effective caps, so the page can show whether the
+    # App Settings actually reached the mint. JSON object keys are strings.
+    nuts = data.get("nuts") or {}
+    limits = {}
+    for nut, key in ((4, "mint"), (5, "melt")):
+        nut_data = nuts.get(str(nut)) or nuts.get(nut) or {}
+        methods = nut_data.get("methods") or []
+        entry = next(
+            (
+                m
+                for m in methods
+                if m.get("method") == "bolt11" and m.get("unit") == "sat"
+            ),
+            methods[0] if methods else None,
+        )
+        amount = entry.get("max_amount") if entry else None
+        limits[key] = int(amount) if amount else None
+    contacts = []
+    for contact in data.get("contact") or []:
+        method = redact(str(contact.get("method", "")))[:32]
+        info = redact(str(contact.get("info", "")))[:256]
+        if method and info:
+            contacts.append({"method": method, "info": info})
     return {
         "name": redact(data.get("name", "")),
         "description": redact(data.get("description", "")),
         "version": data.get("version", ""),
         "urls": redact(data.get("urls", []) or []),
+        "contact": contacts,
+        "limits": limits,
     }
 
 
@@ -170,11 +195,13 @@ code{font-family:ui-monospace,monospace;font-size:.85rem}
 button.copy{font:inherit;font-size:.8rem;color:#e6edf3;background:#21262d;border:1px solid #30363d;
   border-radius:6px;padding:.4rem .7rem;cursor:pointer}
 button.copy:hover{background:#30363d}
+.row .npub{font-family:ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all}
+.row button.copy{flex:none;margin-left:.5rem}
 .muted{color:#8b949e;font-size:.85rem}
 </style>
 </head>
 <body>
-<h1>NutShell Mint</h1>
+<h1 id="title">NutShell Mint</h1>
 <p class="sub">This is your mint's address for wallets, with its live Lightning status. The Cashu API is public; this page is behind the Umbrel login.</p>
 <div id="banner">Checking…</div>
 <div class="card" style="margin-bottom:1rem">
@@ -195,8 +222,20 @@ function row(k, v, cls) {
   b.textContent = v === undefined || v === null ? '-' : String(v);
   d.append(a, b); return d;
 }
-function copyText(text, button) {
-  const done = () => { button.textContent = 'Copied'; setTimeout(() => { button.textContent = 'Copy address'; }, 1500); };
+function ownerRow(value) {
+  if (!value) return row('Owner (Nostr)', 'not published', 'muted');
+  const d = row('Owner (Nostr)', value, 'npub');
+  const b = document.createElement('button');
+  b.className = 'copy'; b.type = 'button'; b.textContent = 'Copy npub';
+  b.addEventListener('click', () => copyText(value, b, 'Copy npub'));
+  d.append(b); return d;
+}
+function limitText(v) {
+  return v ? Number(v).toLocaleString() + ' sat' : 'no cap - check App Settings';
+}
+function copyText(text, button, label) {
+  const reset = label || 'Copy address';
+  const done = () => { button.textContent = 'Copied'; setTimeout(() => { button.textContent = reset; }, 1500); };
   if (navigator.clipboard && window.isSecureContext) {
     navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
   } else fallbackCopy(text, done);
@@ -255,10 +294,21 @@ async function refresh() {
       : 'Not ready: check LND channels and inbound liquidity.';
     el('banner').className = d.ready ? 'ok' : 'warn';
     renderConnection(d.onion);
+    if (d.mint && d.mint.name) el('title').textContent = d.mint.name;
     const m = el('mint'); m.replaceChildren();
     if (d.mint) {
       m.append(row('Name', d.mint.name), row('Version', d.mint.version));
       if (d.mint.description) m.append(row('Description', d.mint.description));
+      const contacts = d.mint.contact || [];
+      const nostr = contacts.find((c) => (c.method || '').toLowerCase() === 'nostr');
+      m.append(ownerRow(nostr ? nostr.info : ''));
+      for (const c of contacts) {
+        if (nostr && c === nostr) continue;
+        m.append(row('Contact (' + (c.method || 'other') + ')', c.info));
+      }
+      const lim = d.mint.limits || {};
+      m.append(row('Mint limit', limitText(lim.mint), lim.mint ? '' : 'warn'));
+      m.append(row('Melt limit', limitText(lim.melt), lim.melt ? '' : 'warn'));
     } else m.append(row('Error', d.mint_error || 'unavailable', 'bad'));
     const l = el('lnd'); l.replaceChildren();
     if (d.lnd) {

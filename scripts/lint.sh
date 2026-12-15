@@ -881,6 +881,39 @@ for expected in \
     exit 1
   fi
 done
+# 0.22.1-7: Umbrel stores manifest settings in settings.yml and writes only
+# *saved* values into docker-compose.umbrel-user-settings.yml. A setting that
+# the base compose never references therefore leaves the mint on upstream
+# defaults, which is how a fresh install ran with no caps at all. Every exposed
+# setting must be mapped into each service it declares.
+for name in $(yq eval '.environment[].name' "$NUTSHELL_APP"); do
+  for svc in $(yq eval ".environment[] | select(.name == \"$name\") | .services[]" "$NUTSHELL_APP"); do
+    if ! yq eval ".services.$svc.environment[]" "$NUTSHELL_COMPOSE" 2>/dev/null | grep -qF "${name}=\${${name}"; then
+      echo "FAIL: nutshell setting $name is not mapped into the $svc service"
+      exit 1
+    fi
+  done
+done
+for expected in \
+  'MINT_INFO_NAME=${MINT_INFO_NAME:-NutShell Mint}' \
+  'MINT_INFO_DESCRIPTION=${MINT_INFO_DESCRIPTION:-A Cashu mint on your Umbrel Lightning node.}' \
+  'MINT_INFO_CONTACT=${MINT_INFO_CONTACT:-[]}' \
+  'MINT_MAX_MINT_BOLT11_SAT=${MINT_MAX_MINT_BOLT11_SAT:-10000}' \
+  'MINT_MAX_MELT_BOLT11_SAT=${MINT_MAX_MELT_BOLT11_SAT:-10000}' \
+  'MINT_MAX_BALANCE=${MINT_MAX_BALANCE:-100000}' \
+  'MINT_INPUT_FEE_PPK=${MINT_INPUT_FEE_PPK:-100}' \
+  'MINT_RATE_LIMIT=${MINT_RATE_LIMIT:-true}' \
+  'MINT_GLOBAL_RATE_LIMIT_PER_MINUTE=${MINT_GLOBAL_RATE_LIMIT_PER_MINUTE:-600}' \
+  'MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE=${MINT_TRANSACTION_RATE_LIMIT_PER_MINUTE:-120}' \
+  'MINT_WATCHDOG_ENABLED=${MINT_WATCHDOG_ENABLED:-false}' \
+  'MINT_WATCHDOG_IGNORE_MISMATCH=${MINT_WATCHDOG_IGNORE_MISMATCH:-false}' \
+  'LOG_LEVEL=${LOG_LEVEL:-INFO}'; do
+  if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qxF "$expected"; then
+    echo "FAIL: nutshell mint environment missing default: $expected"
+    exit 1
+  fi
+done
+echo "✓ nutshell settings are mapped into the mint with their declared defaults"
 # NS-17: every NutShell database must be an absolute path under /data. The
 # upstream defaults for the mint and auth ledgers are the relative "data/mint",
 # which resolves inside the read-only /app and kills the mint at startup.
@@ -924,6 +957,11 @@ if ! grep -q 'umask 077' "$NUTSHELL_ENTRYPOINT"; then
 fi
 if ! grep -q 'MINT_INFO_URLS' "$NUTSHELL_ENTRYPOINT"; then
   echo "FAIL: nutshell entrypoint must publish the onion in MINT_INFO_URLS"
+  exit 1
+fi
+if ! grep -q 'MINT_INFO_CONTACT' "$NUTSHELL_ENTRYPOINT" || \
+  ! grep -q 'json.loads' "$NUTSHELL_ENTRYPOINT"; then
+  echo "FAIL: nutshell entrypoint must normalise MINT_INFO_CONTACT before Nutshell parses it"
   exit 1
 fi
 if ! grep -q 'bakemacaroon' "$NUTSHELL_BAKERY"; then
@@ -1034,6 +1072,23 @@ fi
 if awk '/^<script>$/{injs=1;next} /^<\/script>$/{injs=0} injs' "$NUTSHELL_STATUS" \
   | grep -qE ':[[:space:]]*$'; then
   echo "FAIL: nutshell status page script has a line ending in ':' (Python-style block in JavaScript)"
+  exit 1
+fi
+# 0.22.1-7: show the configured identity and the caps the mint is enforcing,
+# taken from /v1/info rather than from a label in the page.
+if ! grep -Fq '"contact": contacts' "$NUTSHELL_STATUS" || \
+  ! grep -Fq '"limits": limits' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'ownerRow' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'limitText' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must render the NUT-06 contact and the effective mint/melt limits"
+  exit 1
+fi
+if grep -Fq 'innerHTML' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must render settings text with textContent, not innerHTML"
+  exit 1
+fi
+if ! grep -Fq "el('title').textContent = d.mint.name" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must use the configured mint name as its heading"
   exit 1
 fi
 if ! grep -A2 'location = / {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
