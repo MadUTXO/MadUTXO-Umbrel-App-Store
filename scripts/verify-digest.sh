@@ -226,8 +226,18 @@ NUTSHELL_VERSION=$(grep -E '^version: "' "$NUTSHELL_APP" | head -n1 | cut -d'"' 
 NUTSHELL_IMAGE_TAG=$(echo "$NUTSHELL_IMAGE" | sed -n 's/.*nutshell:\(.*\)@.*/\1/p')
 echo "nutshell app version: $NUTSHELL_VERSION"
 echo "nutshell image tag: $NUTSHELL_IMAGE_TAG"
-if [ "$NUTSHELL_VERSION" != "$NUTSHELL_IMAGE_TAG" ]; then echo "FAIL: nutshell app version and image tag differ"; exit 1; fi
-echo "✓ nutshell version matches image tag"
+# The upstream release must match exactly; the package suffix may move on its own
+# for a hooks-only release that ships no new image (the same shape as routstrd
+# 0.5.15, which pins 0.5.14). A typo that points the app at a different upstream
+# release still fails here.
+NUTSHELL_APP_BASE=$(echo "$NUTSHELL_VERSION" | sed -n 's/^\([0-9][0-9.]*\)-.*/\1/p')
+NUTSHELL_TAG_BASE=$(echo "$NUTSHELL_IMAGE_TAG" | sed -n 's/^\([0-9][0-9.]*\)-.*/\1/p')
+if [ -z "$NUTSHELL_APP_BASE" ] || [ -z "$NUTSHELL_TAG_BASE" ]; then
+  echo "FAIL: nutshell version must keep the upstream-package shape, e.g. 0.22.1-3"
+  exit 1
+fi
+if [ "$NUTSHELL_APP_BASE" != "$NUTSHELL_TAG_BASE" ]; then echo "FAIL: nutshell app version and image upstream release differ ($NUTSHELL_APP_BASE vs $NUTSHELL_TAG_BASE)"; exit 1; fi
+echo "✓ nutshell app version stays on the image's upstream release"
 echo "nutshell bakery image: $NUTSHELL_BAKERY_IMAGE"
 case "$NUTSHELL_BAKERY_IMAGE" in
   *@sha256:* ) echo "✓ nutshell bakery image pinned" ;;
