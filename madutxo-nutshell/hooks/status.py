@@ -42,7 +42,7 @@ def sat_amount(value):
     """Read an lnd amount: {"sat": "30000", "msat": ...}, or a bare number/string.
 
     lnd 0.21 returns local_balance/remote_balance as Amount messages, so reading
-    them as a number raised TypeError and hid the real liquidity (NS-14).
+    them as a number raised TypeError and hid the real liquidity (NS-16).
     """
     if isinstance(value, dict):
         value = value.get("sat", 0)

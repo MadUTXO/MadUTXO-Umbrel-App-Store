@@ -44,7 +44,7 @@ if [ "${ACTIVE:-0}" -lt 1 ]; then
   exit 1
 fi
 
-# NS-14: `lncli channelbalance` prints indented JSON and `remote_balance` is an
+# NS-16: `lncli channelbalance` prints indented JSON and `remote_balance` is an
 # Amount message, so the sat figure sits on its own line under "sat" and the key
 # line carries no number. Match the whitespace-stripped JSON, and treat an
 # unreadable balance as a hard error: the previous parse silently read 0 on
