@@ -39,22 +39,21 @@ jobs:
       - name: Verify scan target matches compose
         run: bash scripts/check-scan-target.sh .github/workflows/scan-onionator.yml madutxo-onionator/docker-compose.yml
 
-      - name: Ensure package is public
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GHCR_PAT }}
-        run: |
-          echo "ghcr token user: $(gh api /user --jq .login)"
-          gh api --method PATCH /user/packages/container/onionator -f visibility=public \
-            || GH_TOKEN="${{ github.token }}" gh api --method PATCH /user/packages/container/onionator -f visibility=public
-
+      # Store rule: the pinned image must be pullable without credentials.
+      # The token endpoint answers 200 even for a private package, so the check
+      # is the second call: an anonymous token, then a manifest read with it.
       - name: Verify anonymous pull
         run: |
-          code="$(curl -sS -o /dev/null -w '%{http_code}' 'https://ghcr.io/token?scope=repository:madutxo/onionator:pull&service=ghcr.io')"
-          echo "anonymous token: $code"
+          token="$(curl -fsS 'https://ghcr.io/token?scope=repository:madutxo/onionator:pull&service=ghcr.io' | sed -E 's/.*"token":"([^"]+)".*/\1/')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' \
+            'https://ghcr.io/v2/madutxo/onionator/manifests/0.1.11@sha256:b1d0aa11f771d860edb01f2801f1a127f9e871e09514932f5794a674bd1637be')"
+          echo "anonymous manifest pull: $code"
           test "$code" = 200
 
-      # GHCR_PAT so the strict scan can pull while the package is private.
+      # GHCR_PAT so the strict scan pulls with an authenticated request, which
+      # avoids anonymous rate limits now that the package is public.
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:

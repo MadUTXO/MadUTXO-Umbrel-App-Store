@@ -58,14 +58,18 @@ jobs:
       - name: Report image digest
         run: echo "nutshell:0.22.1-2 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      - name: Ensure package is public
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GHCR_PAT }}
+      # Store rule: the published package must be pullable without credentials.
+      # The token endpoint answers 200 even for a private package, so the check
+      # is the second call: an anonymous token, then a manifest read with it.
+      - name: Verify anonymous pull
         run: |
-          echo "ghcr token user: $(gh api /user --jq .login)"
-          gh api --method PATCH /user/packages/container/nutshell -f visibility=public \
-            || GH_TOKEN="${{ github.token }}" gh api --method PATCH /user/packages/container/nutshell -f visibility=public
+          token="$(curl -fsS 'https://ghcr.io/token?scope=repository:madutxo/nutshell:pull&service=ghcr.io' | sed -E 's/.*"token":"([^"]+)".*/\1/')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' \
+            'https://ghcr.io/v2/madutxo/nutshell/manifests/0.22.1-2')"
+          echo "anonymous manifest pull: $code"
+          test "$code" = 200
 
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56

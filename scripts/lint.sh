@@ -450,7 +450,7 @@ if [ ! -f "$ROOT/madutxo-onionator/.dockerignore" ]; then echo "FAIL: onionator 
 for wf in build-onionator.yml scan-onionator.yml; do
   if ! grep -q 'govulncheck@v1.10.0' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing govulncheck"; exit 1; fi
   if ! grep -q 'golang:1.27.5-alpine@sha256:116c17d8' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf govulncheck base not pinned"; exit 1; fi
-  if ! grep -q 'visibility=public' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing public package step"; exit 1; fi
+  if ! grep -q 'v2/madutxo/onionator/manifests/' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing the anonymous public pull check"; exit 1; fi
 done
 echo "✓ onionator govulncheck and public package CI"
 if grep -E '^FROM ' "$ONIONATOR_DOCKERFILE" | grep -v '^FROM scratch$' | grep -v '@sha256:' | grep -q .; then echo "FAIL: onionator build base must be digest-pinned"; exit 1; fi
@@ -1023,8 +1023,8 @@ if ! grep -Fq 'ghcr.io/madutxo/nutshell:0.22.1-2' "$NUTSHELL_BUILD"; then
   echo "FAIL: build-nutshell.yml missing the hardened image tag"
   exit 1
 fi
-if ! grep -Fq 'visibility=public' "$NUTSHELL_BUILD"; then
-  echo "FAIL: build-nutshell.yml missing public package step"
+if ! grep -Fq 'v2/madutxo/nutshell/manifests/' "$NUTSHELL_BUILD"; then
+  echo "FAIL: build-nutshell.yml missing the anonymous public pull check"
   exit 1
 fi
 
