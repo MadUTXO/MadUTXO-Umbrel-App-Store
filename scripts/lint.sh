@@ -871,6 +871,8 @@ echo "✓ nutshell whitelist is API and landing page only"
 
 for expected in \
   "MINT_LISTEN_HOST=0.0.0.0" \
+  "MINT_DATABASE=/data/mint" \
+  "MINT_AUTH_DATABASE=/data/auth" \
   "MINT_LND_REST_MACAROON=/data/mint.macaroon" \
   "MINT_LND_REST_CERT_VERIFY=TRUE" \
   "MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2"; do
@@ -879,6 +881,25 @@ for expected in \
     exit 1
   fi
 done
+# NS-17: every NutShell database must be an absolute path under /data. The
+# upstream defaults for the mint and auth ledgers are the relative "data/mint",
+# which resolves inside the read-only /app and kills the mint at startup.
+if yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" \
+  | grep -E '^MINT_(AUTH_|TEST_)?DATABASE=' | grep -vq '=/data/'; then
+  echo "FAIL: nutshell database paths must be absolute under /data (read-only /app)"
+  exit 1
+fi
+if yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" \
+  | grep -qx 'MINT_DATABASE=/data/mint' \
+  && yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" \
+  | grep -qx 'MINT_AUTH_DATABASE=/data/mint'; then
+  echo "FAIL: nutshell mint and auth databases must not share one file"
+  exit 1
+fi
+if ! grep -q 'mkdir -p "${DATA}/mint" "${DATA}/auth"' "$NUTSHELL_HOOK"; then
+  echo "FAIL: nutshell pre-start must create the auth database directory"
+  exit 1
+fi
 if yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qE 'MINT_MNEMONIC|admin\.macaroon'; then
   echo "FAIL: nutshell mint must not receive the mnemonic or admin macaroon"
   exit 1

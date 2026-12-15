@@ -106,6 +106,7 @@ services:
       - MINT_LISTEN_HOST=0.0.0.0
       - MINT_LISTEN_PORT=3338
       - MINT_DATABASE=/data/mint
+      - MINT_AUTH_DATABASE=/data/auth
       - MINT_BACKEND_BOLT11_SAT=LndRestWallet
       - MINT_LND_REST_ENDPOINT=https://${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_REST_PORT}
       - MINT_LND_REST_CERT=/lnd/tls.cert

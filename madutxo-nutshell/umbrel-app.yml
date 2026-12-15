@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-3"
+version: "0.22.1-4"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -26,6 +26,13 @@ description: >-
   least MINT_MIN_INBOUND_SAT of inbound liquidity. Rotating the mint's onion
   address breaks every wallet URL, so do not rotate it.
 releaseNotes: >-
+  0.22.1-4:
+  - Fixed the mint crashing on start with "Read-only file system". Nutshell keeps
+    a second database for its auth ledger, and its built-in default points at a
+    relative path inside the program directory, which this app keeps read-only.
+    That path is now set explicitly next to the mint database, so the mint starts
+    and keeps its data in the app's own directory.
+  - No image change: the fix is in the app's configuration and start-up hooks.
   0.22.1-3:
   - Fixed the start-up check that reads your Lightning node's inbound
     liquidity. It looked at the wrong part of the node's answer and always read
