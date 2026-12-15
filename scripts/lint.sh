@@ -1348,14 +1348,18 @@ print("python hooks compile")
 PY
 fi
 if command -v node >/dev/null 2>&1; then
-  JS_TMP="$(mktemp)" || { echo "FAIL: cannot create a temp file for node --check"; exit 1; }
-  awk '/^<script>$/{injs=1;next} /^<\/script>$/{injs=0} injs' "$NUTSHELL_STATUS" > "$JS_TMP"
-  if ! node --check "$JS_TMP" >/dev/null 2>&1; then
-    rm -f "$JS_TMP"
+  # node 20+ refuses --check on a file without a .js extension, so the temp
+  # path must end in .js. Its own message is printed on failure: without it the
+  # only output is this guard's FAIL line, which says nothing about the cause.
+  JS_DIR="$(mktemp -d)" || { echo "FAIL: cannot create a temp dir for node --check"; exit 1; }
+  awk '/^<script>$/{injs=1;next} /^<\/script>$/{injs=0} injs' "$NUTSHELL_STATUS" > "$JS_DIR/page.js"
+  if ! node --check "$JS_DIR/page.js" > "$JS_DIR/node.log" 2>&1; then
+    sed -n '1,4p' "$JS_DIR/node.log" >&2
+    rm -rf "$JS_DIR"
     echo "FAIL: nutshell status page JavaScript does not parse"
     exit 1
   fi
-  rm -f "$JS_TMP"
+  rm -rf "$JS_DIR"
   echo "✓ nutshell status page JavaScript parses"
 fi
 
