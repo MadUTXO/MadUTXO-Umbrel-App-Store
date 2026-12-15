@@ -256,7 +256,7 @@ async function refresh() {
     el('banner').className = d.ready ? 'ok' : 'warn';
     renderConnection(d.onion);
     const m = el('mint'); m.replaceChildren();
-    if d.mint:
+    if (d.mint) {
       m.append(row('Name', d.mint.name), row('Version', d.mint.version));
       if (d.mint.description) m.append(row('Description', d.mint.description));
     } else m.append(row('Error', d.mint_error || 'unavailable', 'bad'));

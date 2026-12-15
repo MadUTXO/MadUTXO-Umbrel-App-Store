@@ -1027,6 +1027,15 @@ if ! grep -Fq 'drawQR(onion)' "$NUTSHELL_STATUS"; then
   echo "FAIL: nutshell landing page must render a QR code for the onion address"
   exit 1
 fi
+# The page is a Python string holding JavaScript, so a Python-style block
+# (`if d.mint:`) reads fine as a Python edit but kills the whole script in the
+# browser and leaves the page stuck on "Checking...". No statement in that
+# inline script can legitimately end with a colon.
+if awk '/^<script>$/{injs=1;next} /^<\/script>$/{injs=0} injs' "$NUTSHELL_STATUS" \
+  | grep -qE ':[[:space:]]*$'; then
+  echo "FAIL: nutshell status page script has a line ending in ':' (Python-style block in JavaScript)"
+  exit 1
+fi
 if ! grep -A2 'location = / {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
   echo "FAIL: nutshell nginx must serve the status page as the landing page, not the mint's clipped one"
   exit 1

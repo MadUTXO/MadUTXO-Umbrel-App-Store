@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-5"
+version: "0.22.1-6"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -28,6 +28,12 @@ description: >-
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-6:
+  - Fixed the landing page staying on "Checking…" and showing no values. A
+    typo in the page's script made the browser reject the whole script, so
+    nothing was ever loaded. The page now shows the mint, the Lightning
+    status and the wallet connection again.
+  - No image change: this is the app's start-up hooks only.
   0.22.1-5:
   - The app's landing page is now its own status page instead of the mint's
     built-in one. The onion address is shown in full and wraps instead of being
