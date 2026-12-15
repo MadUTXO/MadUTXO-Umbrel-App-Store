@@ -9,6 +9,8 @@ macaroon with info:read/offchain:read only.
 import json
 import os
 import re
+import sqlite3
+import time
 from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -18,9 +20,29 @@ LND_URL = os.environ.get("MINT_LND_REST_ENDPOINT", "").rstrip("/")
 LND_CERT = os.environ.get("MINT_LND_REST_CERT", "/lnd/tls.cert")
 LND_MACAROON = os.environ.get("MINT_LND_REST_MACAROON", "/data/mint.macaroon")
 MINT_URL = os.environ.get("MINT_URL", "http://mint:3338").rstrip("/")
-MIN_INBOUND = int(os.environ.get("MINT_MIN_INBOUND_SAT", "10000"))
+MINT_DB = os.environ.get("MINT_DB", "/data/mint/mint.sqlite3")
+LOG_FILE = os.environ.get("LOG_FILE", "/data/logs/mint.log")
 ONION_FILE = os.environ.get("ONION_FILE", "/data/onion")
 QR_JS_FILE = os.environ.get("QR_JS_FILE", "/qr.js")
+
+# Bounds for the read-only views: the page must never read a whole database or
+# a whole log file, however large they grow.
+LOG_TAIL_BYTES = 65536
+LOG_TAIL_LINES = 60
+MAX_LINE = 400
+
+
+def to_int(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return 0
+
+
+# A saved setting that was cleared arrives as "". Keep the page up when that
+# happens instead of dying at import with ValueError.
+MIN_INBOUND = to_int(os.environ.get("MINT_MIN_INBOUND_SAT") or "10000")
+MAX_BALANCE = to_int(os.environ.get("MINT_MAX_BALANCE") or "100000") or None
 
 ONION_RE = re.compile(r"\b[a-z2-7]{16,56}\.onion\b", re.IGNORECASE)
 ONION_FULL_RE = re.compile(r"^[a-z2-7]{16,56}\.onion$")
@@ -126,11 +148,15 @@ def mint_status():
         amount = entry.get("max_amount") if entry else None
         limits[key] = int(amount) if amount else None
     contacts = []
-    for contact in data.get("contact") or []:
-        method = redact(str(contact.get("method", "")))[:32]
-        info = redact(str(contact.get("info", "")))[:256]
-        if method and info:
-            contacts.append({"method": method, "info": info})
+    raw_contacts = data.get("contact")
+    if isinstance(raw_contacts, list):
+        for contact in raw_contacts:
+            if not isinstance(contact, dict):
+                continue
+            method = redact(str(contact.get("method", "")))[:32]
+            info = redact(str(contact.get("info", "")))[:256]
+            if method and info:
+                contacts.append({"method": method, "info": info})
     return {
         "name": redact(data.get("name", "")),
         "description": redact(data.get("description", "")),
@@ -139,6 +165,112 @@ def mint_status():
         "contact": contacts,
         "limits": limits,
     }
+
+
+def db_query(sql, params=()):
+    """Run one read-only query against the mint's own database.
+
+    mode=ro means SQLite cannot create, convert or checkpoint anything. A WAL
+    database is readable this way when its -shm and -wal files exist, which they
+    do while the mint runs. The connection lives only for this query and the
+    column list is always explicit: keysets.seed, melt_quotes.proof and the
+    bolt11 invoices are never read.
+    """
+    if not os.path.isfile(MINT_DB):
+        raise RuntimeError("mint database not created yet")
+    connection = sqlite3.connect("file:" + MINT_DB + "?mode=ro", uri=True, timeout=2.0)
+    try:
+        connection.row_factory = sqlite3.Row
+        return [dict(row) for row in connection.execute(sql, params).fetchall()]
+    finally:
+        connection.close()
+
+
+def quote_state(kind, item):
+    state = str(item.get("state") or "").strip().lower()
+    if state:
+        return state
+    if kind == "mint":
+        if to_int(item.get("issued")):
+            return "issued"
+        return "paid" if to_int(item.get("paid")) else "unpaid"
+    return "paid" if to_int(item.get("paid")) else "unpaid"
+
+
+def activity():
+    mint_rows = db_query(
+        "SELECT created_time, amount, unit, paid, issued, state "
+        "FROM mint_quotes ORDER BY CAST(created_time AS INTEGER) DESC LIMIT 10"
+    )
+    melt_rows = db_query(
+        "SELECT created_time, amount, unit, paid, state "
+        "FROM melt_quotes ORDER BY CAST(created_time AS INTEGER) DESC LIMIT 10"
+    )
+    rows = []
+    for kind, source in (("mint", mint_rows), ("melt", melt_rows)):
+        for item in source:
+            rows.append(
+                {
+                    "kind": kind,
+                    "at": to_int(item.get("created_time")) or None,
+                    "amount": to_int(item.get("amount")),
+                    "unit": str(item.get("unit") or "sat"),
+                    "state": quote_state(kind, item),
+                }
+            )
+    rows.sort(key=lambda entry: entry["at"] or 0, reverse=True)
+    since = int(time.time()) - 86400
+    totals = {}
+    for kind, table in (("mint", "mint_quotes"), ("melt", "melt_quotes")):
+        summary = db_query(
+            "SELECT COUNT(*) AS count, "
+            "COALESCE(SUM(CASE WHEN unit = 'sat' THEN amount ELSE 0 END), 0) AS sat "
+            "FROM " + table + " WHERE CAST(created_time AS INTEGER) >= ?",
+            (since,),
+        )[0]
+        totals[kind] = {
+            "count": to_int(summary.get("count")),
+            "sat": to_int(summary.get("sat")),
+        }
+    return {"rows": rows[:10], "last24h": totals}
+
+
+def keysets():
+    rows = db_query(
+        "SELECT id, unit, input_fee_ppk, balance, valid_from, valid_to "
+        "FROM keysets ORDER BY id"
+    )
+    result = []
+    outstanding = 0
+    for item in rows:
+        unit = str(item.get("unit") or "sat") or "sat"
+        balance = to_int(item.get("balance"))
+        if unit == "sat":
+            outstanding += balance
+        result.append(
+            {
+                "id": redact(str(item.get("id") or ""))[:64],
+                "unit": unit,
+                "fee_ppk": to_int(item.get("input_fee_ppk")),
+                "balance": balance,
+                "valid_from": to_int(item.get("valid_from")) or None,
+                "valid_to": to_int(item.get("valid_to")) or None,
+            }
+        )
+    return {"rows": result, "outstanding": outstanding, "max_balance": MAX_BALANCE}
+
+
+def log_tail():
+    try:
+        size = os.path.getsize(LOG_FILE)
+        with open(LOG_FILE, "rb") as handle:
+            if size > LOG_TAIL_BYTES:
+                handle.seek(size - LOG_TAIL_BYTES)
+            text = handle.read(LOG_TAIL_BYTES).decode("utf-8", "replace")
+    except OSError:
+        return {"lines": []}
+    lines = [line.strip() for line in text.splitlines() if line.strip()]
+    return {"lines": [redact(line[:MAX_LINE]) for line in lines[-LOG_TAIL_LINES:]]}
 
 
 def payload():
@@ -159,6 +291,13 @@ def payload():
         result["mint"] = mint_status()
     except Exception as exc:
         result["mint_error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+    # Read-only observability. A failure here must never take the healthcheck
+    # down with it, so every section degrades to an error string instead.
+    for key, func in (("activity", activity), ("keysets", keysets), ("log", log_tail)):
+        try:
+            result[key] = func()
+        except Exception as exc:
+            result[key] = {"error": f"{type(exc).__name__}: {str(exc)[:120]}"}
     if result["lnd"] and result["mint"] and result["lnd"]["ready"]:
         result["ready"] = True
     return result
@@ -198,6 +337,10 @@ button.copy:hover{background:#30363d}
 .row .npub{font-family:ui-monospace,monospace;overflow-wrap:anywhere;word-break:break-all}
 .row button.copy{flex:none;margin-left:.5rem}
 .muted{color:#8b949e;font-size:.85rem}
+.log{font-family:ui-monospace,monospace;font-size:.75rem;line-height:1.5;max-height:16rem;overflow:auto;
+  white-space:pre-wrap;overflow-wrap:anywhere;background:#0d1117;border:1px solid #30363d;
+  border-radius:6px;padding:.5rem .65rem}
+.log div{padding:.1rem 0}
 </style>
 </head>
 <body>
@@ -212,6 +355,11 @@ button.copy:hover{background:#30363d}
   <div class="card"><h2>Mint</h2><div id="mint"></div></div>
   <div class="card"><h2>LND backend</h2><div id="lnd"></div></div>
 </div>
+<div class="grid" style="margin-top:1rem">
+  <div class="card"><h2>Recent activity</h2><div id="activity"></div></div>
+  <div class="card"><h2>Keysets</h2><div id="keysets"></div></div>
+</div>
+<div class="card" style="margin-top:1rem"><h2>Warnings and errors</h2><div id="log"></div></div>
 <script src="/qr.js"></script>
 <script>
 const el = (id) => document.getElementById(id);
@@ -264,8 +412,47 @@ function drawQR(text) {
       if (qr.getModule(r, c)) ctx.fillRect(c * cell, r * cell, cell + 0.5, cell + 0.5);
   return canvas;
 }
+function timeText(sec) {
+  if (!sec) return '-';
+  try { return new Date(sec * 1000).toLocaleString(); } catch (e) { return String(sec); }
+}
+function renderActivity(a) {
+  const box = el('activity'); box.replaceChildren();
+  if (!a || a.error) { box.append(row('Error', (a && a.error) || 'unavailable', 'bad')); return; }
+  const t = a.last24h || {}; const m = t.mint || {}; const l = t.melt || {};
+  box.append(row('Mints (24 h)', Number(m.count || 0) + ' - ' + Number(m.sat || 0).toLocaleString() + ' sat'));
+  box.append(row('Melts (24 h)', Number(l.count || 0) + ' - ' + Number(l.sat || 0).toLocaleString() + ' sat'));
+  const rows = a.rows || [];
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No quotes yet.'; box.append(p); return; }
+  for (const r of rows) {
+    box.append(row(r.kind + ' - ' + timeText(r.at), Number(r.amount || 0).toLocaleString() + ' ' + (r.unit || 'sat') + ' - ' + (r.state || '')));
+  }
+}
+function renderKeysets(k) {
+  const box = el('keysets'); box.replaceChildren();
+  if (!k || k.error) { box.append(row('Error', (k && k.error) || 'unavailable', 'bad')); return; }
+  const out = Number(k.outstanding || 0);
+  const cap = k.max_balance ? Number(k.max_balance) : 0;
+  box.append(row('Outstanding', out.toLocaleString() + ' sat', cap && out > cap ? 'warn' : ''));
+  box.append(row('Balance cap', cap ? cap.toLocaleString() + ' sat' : 'not set'));
+  const rows = k.rows || [];
+  if (!rows.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No keyset yet.'; box.append(p); return; }
+  for (const r of rows) {
+    box.append(row('Keyset ' + String(r.id || '').slice(0, 8), (r.unit || 'sat') + ' - ' + Number(r.balance || 0).toLocaleString() + ' sat - ' + Number(r.fee_ppk || 0) + ' ppk'));
+  }
+}
+function renderLog(l) {
+  const box = el('log'); box.replaceChildren();
+  if (!l || l.error) { box.append(row('Error', (l && l.error) || 'unavailable', 'bad')); return; }
+  const lines = l.lines || [];
+  if (!lines.length) { const p = document.createElement('p'); p.className = 'muted'; p.textContent = 'No warnings or errors recorded.'; box.append(p); return; }
+  const pre = document.createElement('div'); pre.className = 'log';
+  for (const line of lines) { const d = document.createElement('div'); d.textContent = line; pre.append(d); }
+  box.append(pre);
+}
 function renderConnection(onion) {
   const box = el('connect'); box.replaceChildren();
+
   if (!onion) {
     const p = document.createElement('p'); p.className = 'muted';
     p.textContent = 'The onion address is not available yet. It appears after the app has started once.';
@@ -320,6 +507,7 @@ async function refresh() {
       l.append(row('Outbound', d.lnd.outbound_sat + ' sats'));
       l.append(row('Minimum inbound', d.lnd.min_inbound_sat + ' sats'));
     } else l.append(row('Error', d.lnd_error || 'unavailable', 'bad'));
+    renderActivity(d.activity); renderKeysets(d.keysets); renderLog(d.log);
   } catch (e) {
     el('banner').textContent = 'Status request failed.'; el('banner').className = 'bad';
   }

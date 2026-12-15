@@ -1220,8 +1220,13 @@ for name in MINT_INFO_NAME MINT_INFO_DESCRIPTION MINT_MAX_MINT_BOLT11_SAT \
   fi
 done
 LOG_LEVEL_DEFAULT=$(yq eval '.environment[] | select(.name == "LOG_LEVEL") | .default' "$NUTSHELL_APP")
+BALANCE_DEFAULT=$(yq eval '.environment[] | select(.name == "MINT_MAX_BALANCE") | .default' "$NUTSHELL_APP")
 if ! grep -Fq "raw = \"$LOG_LEVEL_DEFAULT\"" "$NUTSHELL_LAUNCHER"; then
   echo "FAIL: nutshell launcher LOG_LEVEL fallback must be the manifest default"
+  exit 1
+fi
+if ! grep -Fq "or \"$BALANCE_DEFAULT\"" "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status balance cap fallback must be the manifest default"
   exit 1
 fi
 if ! grep -Fq 'LOG_LEVELS' "$NUTSHELL_LAUNCHER" || \
@@ -1243,7 +1248,43 @@ if ! grep -Eq 'mkdir -p .*\$\{DATA\}/logs' "$NUTSHELL_HOOK"; then
   echo "FAIL: nutshell pre-start must create the log directory"
   exit 1
 fi
-echo "✓ nutshell settings sanitiser and bounded log"
+# The read-only views must never write, and must never read key or proof
+# material from the mint database.
+if ! grep -Fq 'MINT_DB + "?mode=ro"' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'sqlite3.connect' "$NUTSHELL_STATUS" || \
+  ! grep -Fq 'uri=True' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must open the mint database with mode=ro"
+  exit 1
+fi
+if grep -E '(INSERT|UPDATE|DELETE|DROP|ALTER|ATTACH|PRAGMA)' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must not issue write or pragma SQL"
+  exit 1
+fi
+if grep 'SELECT' "$NUTSHELL_STATUS" | grep -Eiq 'seed|proof|request'; then
+  echo "FAIL: nutshell status must not select seed, proof or invoice columns"
+  exit 1
+fi
+if grep -Eiq 'select[[:space:]]+\*' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must list columns explicitly, never SELECT *"
+  exit 1
+fi
+for needle in LOG_TAIL_BYTES LOG_TAIL_LINES renderActivity renderKeysets renderLog; do
+  if ! grep -Fq "$needle" "$NUTSHELL_STATUS"; then
+    echo "FAIL: nutshell status is missing $needle"
+    exit 1
+  fi
+done
+if ! yq eval '.services.status.environment[]' "$NUTSHELL_COMPOSE" | grep -qx 'MINT_DB=/data/mint/mint.sqlite3' || \
+  ! yq eval '.services.status.environment[]' "$NUTSHELL_COMPOSE" | grep -qx 'LOG_FILE=/data/logs/mint.log'; then
+  echo "FAIL: nutshell status must read the database and log at their fixed /data paths"
+  exit 1
+fi
+# LL-01: a local redirect behind Umbrel's TLS terminator must stay relative.
+if ! grep -Fq 'absolute_redirect off;' "$NUTSHELL_NGINX"; then
+  echo "FAIL: nutshell nginx must set absolute_redirect off (LL-01)"
+  exit 1
+fi
+echo "✓ nutshell settings sanitiser, read-only activity and bounded log"
 # The page is Python holding JavaScript plus a JSON payload, and 0.22.1-6
 # shipped a browser-only syntax error. Parse both in CI when the toolchain has
 # the interpreter; the dev box may not.

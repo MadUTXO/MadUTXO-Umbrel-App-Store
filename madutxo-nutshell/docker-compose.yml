@@ -219,6 +219,11 @@ services:
       - MINT_LND_REST_CERT=/lnd/tls.cert
       - MINT_LND_REST_MACAROON=/data/mint.macaroon
       - MINT_MIN_INBOUND_SAT=${MINT_MIN_INBOUND_SAT:-10000}
+      # 0.22.1-8: read-only observability. The mint database and the launcher's
+      # warning/error log arrive through the existing /data:ro mount.
+      - MINT_DB=/data/mint/mint.sqlite3
+      - LOG_FILE=/data/logs/mint.log
+      - MINT_MAX_BALANCE=${MINT_MAX_BALANCE:-100000}
     networks:
       default: {}
       internal:
