@@ -82,7 +82,7 @@ jobs:
           token="$(curl -fsS 'https://ghcr.io/token?scope=repository:madutxo/onionator:pull&service=ghcr.io' | sed -E 's/.*"token":"([^"]+)".*/\1/')"
           code="$(curl -sS -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $token" \
-            -H 'Accept: application/vnd.oci.image.index.v1+json' \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' --max-time 20 \
             'https://ghcr.io/v2/madutxo/onionator/manifests/0.1.11')"
           echo "anonymous manifest pull: $code"
           test "$code" = 200
