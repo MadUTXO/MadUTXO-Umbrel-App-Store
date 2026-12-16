@@ -1298,6 +1298,20 @@ if ! grep -Fq 'absolute_redirect off;' "$NUTSHELL_NGINX"; then
   echo "FAIL: nutshell nginx must set absolute_redirect off (LL-01)"
   exit 1
 fi
+# MUTXO-NS-20: the mint keys its rate limiter on the first X-Forwarded-For
+# entry, so the router must hand it the peer it resolved itself. Appending the
+# client's own chain let a single burst pin the status container's address and
+# leave the landing page's mint panel locked out for hours.
+if grep -Fq 'proxy_add_x_forwarded_for' "$NUTSHELL_NGINX"; then
+  echo "FAIL: nutshell nginx must not append a client-supplied X-Forwarded-For"
+  exit 1
+fi
+for needle in 'set_real_ip_from 10.21.0.1;' 'real_ip_recursive on;' 'proxy_set_header X-Forwarded-For $remote_addr;'; do
+  if ! grep -Fq "$needle" "$NUTSHELL_NGINX"; then
+    echo "FAIL: nutshell nginx is missing $needle (MUTXO-NS-20)"
+    exit 1
+  fi
+done
 echo "✓ nutshell settings sanitiser, read-only activity and bounded log"
 
 # 0.22.1-8 visual identity: one vendored Cashu mark, served same-origin, drawn
