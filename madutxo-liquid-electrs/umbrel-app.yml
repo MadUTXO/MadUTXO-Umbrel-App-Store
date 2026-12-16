@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-liquid-electrs
 category: bitcoin
 name: Electrs Liquid
-version: "1.0.7"
+version: "1.0.8"
 tagline: Personal Electrum server for the Liquid Network
 description: >-
   Run your personal Electrum server for the Liquid Network and connect your
@@ -42,6 +42,10 @@ description: >-
 
 
 releaseNotes: >-
+  1.0.8:
+  - The nginx web sidecar moved to 1.30.9, the release that fixes the
+    CVE-2026-137663 family of issues. No Electrs image, index, port or setting
+    changed.
   1.0.7:
   - Updated the Electrs engine to the current pinned new-index revision. When
     Elements Core answers an RPC call with HTTP 503 because its work queue is

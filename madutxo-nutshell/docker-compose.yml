@@ -141,7 +141,7 @@ services:
         ipv4_address: 172.30.0.3
 
   router:
-    image: nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598
+    image: nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce
     user: "1000:1000"
     restart: on-failure
     security_opt:

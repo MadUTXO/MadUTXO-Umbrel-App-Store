@@ -1170,7 +1170,7 @@ if [ "$(yq eval '.services.app_proxy.environment.APP_HOST' "$NUTSHELL_COMPOSE" |
 fi
 NUTSHELL_ROUTER_IMAGE=$(yq eval '.services.router.image' "$NUTSHELL_COMPOSE")
 case "$NUTSHELL_ROUTER_IMAGE" in
-  nginx:1.30.7-alpine@sha256:bef154735288bc38d99fac41ae63730684bcc661503673a04a0f9bc526ba8598) ;;
+  nginx:1.30.9-alpine@sha256:83cc137be6094da4a311e2882a048eb15d463ff06250f4c05dd611d27468bdce) ;;
   *) echo "FAIL: nutshell router must use the pinned nginx image"; exit 1 ;;
 esac
 if [ "$(yq eval '.services.status.image' "$NUTSHELL_COMPOSE")" != "$NUTSHELL_IMAGE" ]; then
