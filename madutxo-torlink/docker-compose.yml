@@ -14,7 +14,7 @@ services:
       - /run
 
   torlink:
-    image: ghcr.io/madutxo/torlink:1.11.17@sha256:543d29b651f946fb14f7469172470f99dfd942d14e6a182df375cbf18737b12c
+    image: ghcr.io/madutxo/torlink:1.11.18@sha256:7516769b9af1d209d97de9c52128d32afcfb1db1f2d49ff092da6435d5aa4769
     user: "1000:1000"
     init: true
     restart: on-failure
