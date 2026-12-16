@@ -96,7 +96,7 @@ RUN apt-get update \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         -o Dpkg::Options::=--force-confold \
-        nginx=1.30.7-1~bookworm \
+        nginx=1.30.9-1~bookworm \
     && rm -rf /var/lib/apt/lists/*
 
 # Use the x64-baseline Bun build on amd64 so older CPUs without AVX2 do not
