@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: TorLink
-version: "1.11.17"
+version: "1.11.18"
 tagline: A sleek, zero-setup torrent finder and downloader in your browser terminal
 description: >-
   TorLink is a sleek, zero-setup torrent finder and downloader that lives in
@@ -37,6 +37,10 @@ description: >-
     updates arrive through the app store.
 
 releaseNotes: >-
+  1.11.18:
+  - The Node.js runtime moved to 22.24.0, the security release that fixes four
+    high-severity issues in the runtime's HTTP/2 and TLS handling. No other
+    change: the terminal, searches and downloads work as before.
   1.11.17:
   - The nginx in the image moved to 1.30.9, the release that fixes the
     CVE-2026-137663 family of nginx issues. Rebuilt from the same pinned
