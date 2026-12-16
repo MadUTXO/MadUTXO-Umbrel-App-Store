@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.17"
+version: "0.5.18"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,10 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.18:
+  - The Bun runtime in the image moved to 1.4.5, a security release that
+    updates its TLS, DNS, HTTP/3 and zlib libraries. Nothing else changed: your
+    wallet, terminal session and settings are untouched, so do not uninstall.
   0.5.17:
   - The nginx in the image moved to 1.30.9, the release that fixes the
     CVE-2026-137663 family of nginx issues. Rebuilt from the same pinned

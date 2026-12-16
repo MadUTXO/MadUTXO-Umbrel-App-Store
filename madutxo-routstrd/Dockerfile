@@ -5,7 +5,7 @@
 # Build tools are required because a transitive dependency (better-sqlite3)
 # compiles a native module during install.
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS build
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS build
 
 USER root
 
@@ -65,12 +65,12 @@ RUN rm -rf "$BUN_INSTALL"/install/cache/.bunx-*
 # ---------------------------------------------------------------------------
 # Stage 2: runtime.
 # ---------------------------------------------------------------------------
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS runtime
+FROM oven/bun:1.4.5-slim@sha256:b780593f3e10918cbdaec3d5a08d52224b9198069a65eb47812085c2ec007643 AS runtime
 
 USER root
 
 ARG TARGETARCH
-ARG BUN_VERSION=1.4.4
+ARG BUN_VERSION=1.4.5
 ARG TTYD_VERSION=1.7.7
 
 # Runtime dependencies: nginx (path router), supervisor (process manager),
@@ -110,7 +110,7 @@ RUN if [ "${TARGETARCH}" = "amd64" ]; then \
         && curl -fsSLo /tmp/bun.zip \
             "https://github.com/oven-sh/bun/releases/download/bun-v${BUN_VERSION}/bun-linux-x64-baseline.zip" \
         && printf '%s  %s\n' \
-            "e0446eb55995772eb9894bebae9a6be368d985a8b9271ee124486f9946eedd76" \
+            "dcb23a18a1c2fff12d57bcef696dbbb42eb67fde29f43816ecb595459a24c463" \
             /tmp/bun.zip | sha256sum -c - \
         && unzip -q -o /tmp/bun.zip -d /tmp \
         && mv /tmp/bun-linux-x64-baseline/bun /usr/local/bin/bun \
