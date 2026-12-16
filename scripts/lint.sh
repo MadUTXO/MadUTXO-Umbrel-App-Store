@@ -448,7 +448,7 @@ if ! grep -Fq 'syscall.LOCK_EX|syscall.LOCK_NB' "$ROOT/madutxo-onionator/main.go
 echo "✓ onionator queue lock"
 if [ ! -f "$ROOT/madutxo-onionator/.dockerignore" ]; then echo "FAIL: onionator missing .dockerignore"; exit 1; fi
 for wf in build-onionator.yml scan-onionator.yml; do
-  if ! grep -q 'govulncheck@v1.10.0' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing govulncheck"; exit 1; fi
+  if ! grep -q 'govulncheck@v1.11.0' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing govulncheck"; exit 1; fi
   if ! grep -q 'golang:1.27.5-alpine@sha256:116c17d8' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf govulncheck base not pinned"; exit 1; fi
   if ! grep -q 'v2/madutxo/onionator/manifests/' "$ROOT/.github/workflows/$wf"; then echo "FAIL: $wf missing the anonymous public pull check"; exit 1; fi
 done

@@ -37,7 +37,7 @@ jobs:
             -v "$PWD/madutxo-onionator:/src:ro" \
             -w /src \
             golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 \
-            sh -eu -c 'go install golang.org/x/vuln/cmd/govulncheck@v1.10.0 && govulncheck ./...'
+            sh -eu -c 'go install golang.org/x/vuln/cmd/govulncheck@v1.11.0 && govulncheck ./...'
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1
