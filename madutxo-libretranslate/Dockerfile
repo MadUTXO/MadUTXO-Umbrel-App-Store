@@ -1,4 +1,4 @@
-# Fork of the upstream LibreTranslate image, pinned to the v1.9.6 base digest.
+# Fork of the upstream LibreTranslate image, pinned to the v1.11.0 base digest.
 # We add security fixes and baked models on top and nothing else, so the app
 # behaves as audited plus the fixes.
 #
@@ -29,7 +29,7 @@
 #
 # Build: .github/workflows/build-libretranslate.yml (multi-arch)
 
-FROM libretranslate/libretranslate:v1.9.6@sha256:1de2d7056bb8ad607a412f4563d9abe324ff632b43b5be9428bcc8e213aebb32 AS models
+FROM libretranslate/libretranslate:v1.11.0@sha256:0fc2e45e252c94adb64046e8f21a6635f860bdeceeff1a15283434a7b7f98c30 AS models
 
 USER root
 
@@ -62,7 +62,7 @@ RUN set -eu; XDG_DATA_HOME=/seed/pairs/de-en \
 
 RUN chmod -R a+rX /seed
 
-FROM libretranslate/libretranslate:v1.9.6@sha256:1de2d7056bb8ad607a412f4563d9abe324ff632b43b5be9428bcc8e213aebb32
+FROM libretranslate/libretranslate:v1.11.0@sha256:0fc2e45e252c94adb64046e8f21a6635f860bdeceeff1a15283434a7b7f98c30
 
 USER root
 
