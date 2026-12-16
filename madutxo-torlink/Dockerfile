@@ -62,7 +62,7 @@ RUN apt-get update \
         > /etc/apt/preferences.d/nginx.pref \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-        nginx=1.30.7-1~bookworm \
+        nginx=1.30.9-1~bookworm \
     && rm -rf /var/lib/apt/lists/*
 
 # The node:slim base ships python3 (for build-time node-gyp) with
