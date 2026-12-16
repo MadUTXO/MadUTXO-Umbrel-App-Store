@@ -17,7 +17,7 @@ services:
       - /run
 
   main:
-    image: ghcr.io/madutxo/libretranslate:1.9.16@sha256:6254ea0298fb88678d722a05065dd57424b5d4bc984fb3e8a9909b60179bca96
+    image: ghcr.io/madutxo/libretranslate:1.9.17@sha256:613ccd96ad60b795310bd2f584d086609edc7c2eed0a570422f68f4e977c80f5
     user: "1000:1000"
     init: true
     restart: on-failure
