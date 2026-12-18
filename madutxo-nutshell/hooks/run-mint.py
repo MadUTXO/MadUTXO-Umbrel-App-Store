@@ -11,6 +11,10 @@ Two things must happen before `cashu.mint` imports its settings:
   unstructured traceback in /data/logs/mint.log, rotated at 1 MiB, so the
   landing page can show recent failures. Everything still goes to stderr, so
   `docker logs` is unchanged.
+* Umbrel copies the app data while the mint may be writing. A background thread
+  takes a consistent SQLite snapshot of the mint and auth databases every five
+  minutes into /data/backup, so a restore does not depend on the live files
+  being copied at a quiet moment.
 
 INFO and DEBUG lines are not written to the file: the file lives in the app
 data volume that Umbrel backs up, so it must not accumulate request detail.
@@ -22,8 +26,11 @@ import json
 import os
 import re
 import signal
+import sqlite3
 import subprocess
 import sys
+import threading
+import time
 
 LOG_DIR = "/data/logs"
 LOG_FILE = os.path.join(LOG_DIR, "mint.log")
@@ -31,6 +38,18 @@ LOG_MAX_BYTES = 1024 * 1024
 MAX_LINE = 400
 KEEP_LEVELS = ("WARNING", "ERROR", "CRITICAL")
 LOG_LEVELS = ("TRACE", "DEBUG", "INFO", "SUCCESS", "WARNING", "ERROR", "CRITICAL")
+
+# MUTXO-NS-10: a consistent SQLite copy for host backups. Five minutes is short
+# enough to bound what a restore can lose and long enough to stay out of the
+# mint's way; two copies per database are kept. The temp directory is excluded
+# from Umbrel's backup (umbrel-app.yml backupIgnore), so a copy in progress is
+# never backed up.
+BACKUP_DIR = "/data/backup"
+BACKUP_TMP = os.path.join(BACKUP_DIR, ".tmp")
+SNAPSHOT_INTERVAL = 300
+SNAPSHOT_KEEP = 2
+SNAPSHOT_DELAY = 30
+DATABASES = (("mint", "MINT_DATABASE"), ("auth", "MINT_AUTH_DATABASE"))
 
 # The declared defaults in umbrel-app.yml, repeated here because a value that
 # was saved and then cleared arrives as an empty string, which the compose
@@ -151,6 +170,7 @@ class LogFile:
         self.limit = limit
         self.handle = None
         self.size = 0
+        self.lock = threading.Lock()
         try:
             os.makedirs(LOG_DIR, mode=0o700, exist_ok=True)
             self._open()
@@ -174,17 +194,86 @@ class LogFile:
         self._open()
 
     def write(self, line):
-        if self.handle is None:
-            return
         data = (line + "\n").encode("utf-8", "replace")
+        with self.lock:
+            if self.handle is None:
+                return
+            try:
+                if self.size + len(data) > self.limit:
+                    self._rotate()
+                self.handle.write(data)
+                self.size += len(data)
+            except OSError as exc:
+                warn("log write failed (" + type(exc).__name__ + "); continuing")
+                self.handle = None
+
+
+def snapshot_database(name, directory, stamp):
+    """Copy one live SQLite database into BACKUP_DIR consistently.
+
+    `Connection.backup` reads through a transaction, so the destination is a
+    valid database even while the mint writes. A plain copy of the live file and
+    its -wal is not. The copy is checked, renamed into place and only then
+    counts as a snapshot; on failure the previous snapshot stays usable.
+    """
+    source = os.path.join(directory, name + ".sqlite3")
+    if not os.path.isfile(source):
+        return False
+    os.makedirs(BACKUP_TMP, mode=0o700, exist_ok=True)
+    target = os.path.join(BACKUP_TMP, "%s-%s.sqlite3" % (name, stamp))
+    final = os.path.join(BACKUP_DIR, "%s-%s.sqlite3" % (name, stamp))
+    src = dst = None
+    try:
+        src = sqlite3.connect("file:%s?mode=ro" % source, uri=True, timeout=5.0)
+        dst = sqlite3.connect(target)
+        src.backup(dst)
+        check = dst.execute("PRAGMA integrity_check").fetchone()
+        dst.close()
+        dst = None
+        if not check or check[0] != "ok":
+            raise sqlite3.DatabaseError("integrity_check did not return ok")
+        os.chmod(target, 0o600)
+        os.replace(target, final)
+    finally:
+        if dst is not None:
+            dst.close()
+        if src is not None:
+            src.close()
+    # Keep the newest copies. The temp directory is excluded from host backups,
+    # so only complete files are ever copied.
+    prefix = name + "-"
+    copies = sorted(
+        entry
+        for entry in os.listdir(BACKUP_DIR)
+        if entry.startswith(prefix) and entry.endswith(".sqlite3")
+    )
+    for entry in copies[:-SNAPSHOT_KEEP]:
         try:
-            if self.size + len(data) > self.limit:
-                self._rotate()
-            self.handle.write(data)
-            self.size += len(data)
-        except OSError as exc:
-            warn("log write failed (" + type(exc).__name__ + "); continuing")
-            self.handle = None
+            os.unlink(os.path.join(BACKUP_DIR, entry))
+        except OSError:
+            pass
+    return True
+
+
+def snapshot_once():
+    stamp = time.strftime("%Y%m%dT%H%M%SZ", time.gmtime())
+    for name, variable in DATABASES:
+        directory = (os.environ.get(variable) or "").strip()
+        if directory:
+            snapshot_database(name, directory, stamp)
+
+
+def snapshot_loop(log):
+    time.sleep(SNAPSHOT_DELAY)
+    while True:
+        try:
+            snapshot_once()
+        except Exception as exc:
+            log.write(
+                "mint: snapshot failed (%s); keeping the previous copy"
+                % type(exc).__name__
+            )
+        time.sleep(SNAPSHOT_INTERVAL)
 
 
 def main():
@@ -194,6 +283,10 @@ def main():
     log = LogFile(LOG_FILE, LOG_MAX_BYTES)
     while PENDING:
         log.write("mint: " + PENDING.pop(0))
+
+    threading.Thread(
+        target=snapshot_loop, args=(log,), name="snapshot", daemon=True
+    ).start()
 
     proc = subprocess.Popen(
         [sys.executable, "-m", "cashu.mint"],

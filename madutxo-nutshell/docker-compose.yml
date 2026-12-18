@@ -47,6 +47,7 @@ services:
     volumes:
       - ${APP_LIGHTNING_NODE_DATA_DIR}:/lnd:ro
       - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/secrets:/secrets
       - ${APP_DATA_DIR}/hooks/bakery.sh:/bakery.sh:ro
     environment:
       - HOME=/data
@@ -98,6 +99,7 @@ services:
     working_dir: /app
     volumes:
       - ${APP_DATA_DIR}/data:/data
+      - ${APP_DATA_DIR}/secrets:/secrets:ro
       - ${APP_LIGHTNING_NODE_DATA_DIR}/tls.cert:/lnd/tls.cert:ro
       - ${APP_DATA_DIR}/hooks/entrypoint.sh:/entrypoint.sh:ro
       - ${APP_DATA_DIR}/hooks/run-mint.py:/run-mint.py:ro
@@ -113,7 +115,7 @@ services:
       - MINT_BACKEND_BOLT11_SAT=LndRestWallet
       - MINT_LND_REST_ENDPOINT=https://${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_REST_PORT}
       - MINT_LND_REST_CERT=/lnd/tls.cert
-      - MINT_LND_REST_MACAROON=/data/mint.macaroon
+      - MINT_LND_REST_MACAROON=/secrets/mint.macaroon
       - MINT_LND_REST_CERT_VERIFY=TRUE
       - MINT_RATE_LIMIT_PROXY_TRUST=TRUE
       - MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2
@@ -219,7 +221,7 @@ services:
       - MINT_URL=http://mint:3338
       - MINT_LND_REST_ENDPOINT=https://${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_REST_PORT}
       - MINT_LND_REST_CERT=/lnd/tls.cert
-      - MINT_LND_REST_MACAROON=/data/mint.macaroon
+      - MINT_LND_REST_MACAROON=/data/status.macaroon
       - MINT_MIN_INBOUND_SAT=${MINT_MIN_INBOUND_SAT:-10000}
       # 0.22.1-8: read-only observability. The mint database and the launcher's
       # warning/error log arrive through the existing /data:ro mount.

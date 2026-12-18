@@ -20,7 +20,7 @@ import httpx
 
 LND_URL = os.environ.get("MINT_LND_REST_ENDPOINT", "").rstrip("/")
 LND_CERT = os.environ.get("MINT_LND_REST_CERT", "/lnd/tls.cert")
-LND_MACAROON = os.environ.get("MINT_LND_REST_MACAROON", "/data/mint.macaroon")
+LND_MACAROON = os.environ.get("MINT_LND_REST_MACAROON", "/data/status.macaroon")
 MINT_URL = os.environ.get("MINT_URL", "http://mint:3338").rstrip("/")
 MINT_DB = os.environ.get("MINT_DB", "/data/mint/mint.sqlite3")
 LOG_FILE = os.environ.get("LOG_FILE", "/data/logs/mint.log")

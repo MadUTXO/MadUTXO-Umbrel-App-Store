@@ -896,7 +896,7 @@ for expected in \
   "MINT_LISTEN_HOST=0.0.0.0" \
   "MINT_DATABASE=/data/mint" \
   "MINT_AUTH_DATABASE=/data/auth" \
-  "MINT_LND_REST_MACAROON=/data/mint.macaroon" \
+  "MINT_LND_REST_MACAROON=/secrets/mint.macaroon" \
   "MINT_LND_REST_CERT_VERIFY=TRUE" \
   "MINT_FORWARDED_ALLOW_IPS=10.21.0.1,172.30.0.2"; do
   if ! yq eval '.services.mint.environment[]' "$NUTSHELL_COMPOSE" | grep -qx "$expected"; then
@@ -1118,16 +1118,63 @@ if ! grep -Fq "el('title').textContent = d.mint.name" "$NUTSHELL_STATUS"; then
   echo "FAIL: nutshell status must use the configured mint name as its heading"
   exit 1
 fi
-if ! grep -A2 'location = / {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
+if ! grep -A5 'location = / {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
   echo "FAIL: nutshell nginx must serve the status page as the landing page, not the mint's clipped one"
   exit 1
 fi
-if ! grep -A2 'location = /qr.js {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
+if ! grep -A5 'location = /qr.js {' "$NUTSHELL_NGINX" | grep -q 'proxy_pass http://status:8080'; then
   echo "FAIL: nutshell nginx must proxy /qr.js to the status container"
+  exit 1
+fi
+# MUTXO-NS-22: the page is not for Tor. The gateway preserves Host and sets
+# X-Forwarded-Host, so either one names the onion and must return 404 for the
+# page locations while /v1/ stays public.
+if ! grep -Fq 'map "$host|$http_x_forwarded_host" $page_is_onion' "$NUTSHELL_NGINX"; then
+  echo "FAIL: nutshell nginx must detect the onion host"
+  exit 1
+fi
+if [ "$(grep -c 'if ($page_is_onion)' "$NUTSHELL_NGINX")" -lt 5 ]; then
+  echo "FAIL: nutshell nginx must block the page and its assets on an onion host"
   exit 1
 fi
 if grep -Fq 'onchain:write' "$NUTSHELL_BAKERY"; then
   echo "FAIL: nutshell bakery must not grant onchain spend permission"
+  exit 1
+fi
+# MUTXO-NS-08: the status container reads GetInfo and ChannelBalance only. It
+# must not receive the macaroon that can pay, and it must not mount /secrets.
+if ! grep -Fq 'bakemacaroon info:read offchain:read' "$NUTSHELL_BAKERY"; then
+  echo "FAIL: nutshell bakery must bake a read-only status macaroon"
+  exit 1
+fi
+if ! yq eval '.services.status.environment[]' "$NUTSHELL_COMPOSE" | grep -qx 'MINT_LND_REST_MACAROON=/data/status.macaroon'; then
+  echo "FAIL: nutshell status must use the read-only /data/status.macaroon"
+  exit 1
+fi
+if ! yq eval '.services.mint.volumes[]' "$NUTSHELL_COMPOSE" | grep -q ':/secrets:ro'; then
+  echo "FAIL: nutshell mint must mount the paying macaroon from /secrets"
+  exit 1
+fi
+if yq eval '.services.status.volumes[]' "$NUTSHELL_COMPOSE" | grep -q '/secrets'; then
+  echo "FAIL: nutshell status must not mount the paying macaroon directory"
+  exit 1
+fi
+if ! grep -Fq 'SECRETS="${APP_DATA_DIR}/secrets"' "$NUTSHELL_HOOK"; then
+  echo "FAIL: nutshell pre-start must create the secrets directory outside /data"
+  exit 1
+fi
+# MUTXO-NS-10: a consistent SQLite copy for host backups.
+if ! grep -Fq 'SNAPSHOT_INTERVAL = 300' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must snapshot the database every 300 s"
+  exit 1
+fi
+if ! grep -Fq 'src.backup(dst)' "$NUTSHELL_LAUNCHER" || \
+  ! grep -Fq 'PRAGMA integrity_check' "$NUTSHELL_LAUNCHER"; then
+  echo "FAIL: nutshell launcher must use sqlite backup() and verify the copy"
+  exit 1
+fi
+if ! yq eval '.backupIgnore[]' "$NUTSHELL_APP" | grep -qx 'data/backup/.tmp'; then
+  echo "FAIL: nutshell backupIgnore must exclude the snapshot temp directory"
   exit 1
 fi
 for expected in \

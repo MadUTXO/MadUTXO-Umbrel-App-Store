@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-14"
+version: "0.22.1-15"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -13,7 +13,11 @@ description: >-
   WARNING: a Cashu mint is custodial. You hold the Bitcoin that backs every
   outstanding ecash token. Fund and monitor your Lightning node, keep it online,
   and back up this app's data before uninstalling or upgrading. Without the mint
-  mnemonic and database, issued ecash cannot be redeemed.
+  mnemonic and database, issued ecash cannot be redeemed. The app also writes a
+  consistent copy of its databases to data/backup/ every five minutes; if the
+  mint was running when Umbrel took a backup, restore the newest copy from
+  there. The mint's Lightning key can pay invoices, so it can spend your node's
+  outbound liquidity; fund the node with only what you accept losing.
 
 
   The Cashu API (/v1/*) is reachable without the Umbrel login on the LAN and
@@ -26,10 +30,28 @@ description: >-
   including channel liquidity, the outstanding ecash against the cap, the last
   quotes and any recent warnings or errors. The app will not start until LND is
   synced, has an active channel and has at least MINT_MIN_INBOUND_SAT of
-  inbound liquidity.
+  inbound liquidity. The page is not served on the app's onion address:
+  wallets use the onion for the Cashu API only, and the page and its status
+  endpoints return 404 there. The page stays available on the LAN, through the
+  Umbrel dashboard and over a VPN such as Tailscale or NostrVPN. Rate limits
+  are counted per client address, and onion wallets share the Tor gateway's
+  address, so they also share one rate-limit budget.
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-15:
+  - The status page now reads Lightning through its own read-only key. It can
+    show balances but cannot pay invoices. The mint keeps the paying key; the
+    read-only file is `info:read offchain:read`, and the paying file is no
+    longer inside the directory the status container mounts.
+  - The app now writes a consistent copy of its database to data/backup/ every
+    five minutes. If Umbrel backs up the app while the mint is running, restore
+    the newest copy from there instead of the live database file.
+  - The landing page is no longer served over the app's Tor onion address.
+    Wallets keep using the onion for the Cashu API; the page, /status and
+    /api/status return 404 on an onion host and remain available on the LAN,
+    through the Umbrel dashboard and over a VPN.
+  - No image change: hooks and configuration only.
   0.22.1-14:
   - The landing page's mint panel no longer locks itself out. The mint keeps a
     rate-limit window open while requests keep arriving, and the page's own
@@ -243,3 +265,5 @@ environment:
       - mint
     default: "INFO"
     note: "Use INFO. DEBUG adds request detail to the container log; the app's own log file keeps warnings and errors only."
+backupIgnore:
+  - data/backup/.tmp

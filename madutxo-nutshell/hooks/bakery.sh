@@ -72,11 +72,26 @@ if [ "$INBOUND" -lt "$MIN_INBOUND" ]; then
   exit 1
 fi
 
+# MUTXO-NS-08: two macaroons. The mint must pay melt invoices, so it keeps
+# offchain:write. The status page only calls GetInfo and ChannelBalance, so it
+# gets a read-only file. The paying file lives in /secrets, which the status
+# container does not mount, so a compromised page cannot spend outbound
+# liquidity.
+mkdir -p /secrets
 lncli \
   --network="${APP_BITCOIN_NETWORK}" \
   --rpcserver="${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_GRPC_PORT}" \
   --tlscertpath=/lnd/tls.cert \
   --macaroonpath="/lnd/data/chain/bitcoin/${APP_BITCOIN_NETWORK}/admin.macaroon" \
   bakemacaroon invoices:read invoices:write offchain:read offchain:write info:read \
-  --save_to /data/mint.macaroon
-chmod 600 /data/mint.macaroon
+  --save_to /secrets/mint.macaroon
+chmod 600 /secrets/mint.macaroon
+
+lncli \
+  --network="${APP_BITCOIN_NETWORK}" \
+  --rpcserver="${DEVICE_DOMAIN_NAME}:${APP_LIGHTNING_NODE_GRPC_PORT}" \
+  --tlscertpath=/lnd/tls.cert \
+  --macaroonpath="/lnd/data/chain/bitcoin/${APP_BITCOIN_NETWORK}/admin.macaroon" \
+  bakemacaroon info:read offchain:read \
+  --save_to /data/status.macaroon
+chmod 644 /data/status.macaroon
