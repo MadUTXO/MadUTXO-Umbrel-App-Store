@@ -130,11 +130,38 @@ def lnd_status():
     }
 
 
+# The mint's rate limiter keeps its minute window open while requests keep
+# arriving (strategy fixed-window-elastic-expiry), so a steady poller walks the
+# counter to the 600/minute cap and is refused from then on. The mint's own
+# healthcheck is exempt because it arrives from 127.0.0.1; this container is
+# not. The page refreshes every 15 s and its healthcheck calls /api/status
+# every 30 s, so /v1/info is cached here (MUTXO-NS-21). A 300 s gap also leaves
+# the key idle past the 60 s window, which lets an already pinned key expire.
+MINT_INFO_TTL = 300.0
+_mint_info = {"at": 0.0, "value": None, "error": None, "retry_at": 0.0}
+
+
 def mint_status():
-    with httpx.Client(base_url=MINT_URL, timeout=10) as client:
-        response = client.get("/v1/info")
-        response.raise_for_status()
-        data = response.json()
+    now = time.monotonic()
+    if _mint_info["value"] is not None and now - _mint_info["at"] < MINT_INFO_TTL:
+        return _mint_info["value"]
+    if now < _mint_info["retry_at"]:
+        if _mint_info["value"] is not None:
+            return _mint_info["value"]
+        raise RuntimeError(_mint_info["error"] or "mint info unavailable")
+    try:
+        with httpx.Client(base_url=MINT_URL, timeout=10) as client:
+            response = client.get("/v1/info")
+            response.raise_for_status()
+            data = response.json()
+    except Exception as exc:
+        # Retry no sooner than the cache window: hammering a pinned key keeps
+        # its window from ever closing, so a pause is the only way out.
+        _mint_info["retry_at"] = now + MINT_INFO_TTL
+        _mint_info["error"] = f"{type(exc).__name__}: {str(exc)[:160]}"
+        if _mint_info["value"] is not None:
+            return _mint_info["value"]
+        raise
     # NUT-04/05 publish the effective caps, so the page can show whether the
     # App Settings actually reached the mint. JSON object keys are strings.
     nuts = data.get("nuts") or {}
@@ -162,7 +189,7 @@ def mint_status():
             info = redact(str(contact.get("info", "")))[:256]
             if method and info:
                 contacts.append({"method": method, "info": info})
-    return {
+    value = {
         "name": redact(data.get("name", "")),
         "description": redact(data.get("description", "")),
         "version": data.get("version", ""),
@@ -170,6 +197,8 @@ def mint_status():
         "contact": contacts,
         "limits": limits,
     }
+    _mint_info.update(at=now, value=value, error=None)
+    return value
 
 
 _db_lock = threading.Lock()

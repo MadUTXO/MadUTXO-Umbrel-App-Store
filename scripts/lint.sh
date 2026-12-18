@@ -1102,6 +1102,14 @@ if ! grep -Fq '"contact": contacts' "$NUTSHELL_STATUS" || \
   echo "FAIL: nutshell status must render the NUT-06 contact and the effective mint/melt limits"
   exit 1
 fi
+# 0.22.1-14: the dashboard must not ask the mint for /v1/info on every
+# refresh. The mint's elastic rate-limit window never closes while hits keep
+# arriving, so a steady poller pins its own key (MUTXO-NS-21).
+if ! grep -Fq 'MINT_INFO_TTL = 300.0' "$NUTSHELL_STATUS" || \
+  ! grep -Fq '_mint_info.update(at=now, value=value, error=None)' "$NUTSHELL_STATUS"; then
+  echo "FAIL: nutshell status must cache /v1/info instead of polling the mint on every refresh"
+  exit 1
+fi
 if grep -Fq 'innerHTML' "$NUTSHELL_STATUS"; then
   echo "FAIL: nutshell status must render settings text with textContent, not innerHTML"
   exit 1
