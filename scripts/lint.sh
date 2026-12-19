@@ -1380,6 +1380,30 @@ for needle in 'set_real_ip_from 10.21.0.1;' 'real_ip_recursive on;' 'proxy_set_h
     exit 1
   fi
 done
+# MUTXO-NS-05: invoice creation is the one public call that spends LND work.
+# The router keeps an exact-match backstop on it, keyed on the address it
+# resolved itself, and leaves the rest of /v1/ to the mint's own limiter.
+if ! grep -Fq 'limit_req_zone $binary_remote_addr zone=quote_create:1m rate=120r/m;' "$NUTSHELL_NGINX"; then
+  echo "FAIL: nutshell nginx must declare the quote_create limit zone (MUTXO-NS-05)"
+  exit 1
+fi
+for path in /v1/mint/quote/bolt11 /v1/melt/quote/bolt11; do
+  block="$(awk -v p="location = $path {" 'index($0,p)>0{f=1} f{print} f&&/^    }$/{exit}' "$NUTSHELL_NGINX")"
+  if [ -z "$block" ]; then
+    echo "FAIL: nutshell nginx needs an exact-match location for $path (MUTXO-NS-05)"
+    exit 1
+  fi
+  for needle in 'limit_req zone=quote_create burst=20 nodelay;' 'limit_req_status 429;' 'proxy_pass http://mint:3338;'; do
+    if ! printf '%s\n' "$block" | grep -Fq "$needle"; then
+      echo "FAIL: $path is missing $needle (MUTXO-NS-05)"
+      exit 1
+    fi
+  done
+done
+if awk '/^    location \/v1\/ \{/{f=1} f{print} f&&/^    }$/{exit}' "$NUTSHELL_NGINX" | grep -Fq 'limit_req '; then
+  echo "FAIL: the /v1/ prefix must not be rate limited by the router (MUTXO-NS-05)"
+  exit 1
+fi
 echo "✓ nutshell settings sanitiser, read-only activity and bounded log"
 
 # 0.22.1-8 visual identity: one vendored Cashu mark, served same-origin, drawn
