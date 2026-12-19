@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-16"
+version: "0.22.1-17"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -39,6 +39,13 @@ description: >-
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-17:
+  - The router now removes a client-supplied CF-Connecting-IP header before
+    forwarding to the mint. The mint preferred that header over the address the
+    router resolved, so a client could choose its own rate-limit bucket or
+    spend another client's.
+
+
   0.22.1-16:
   - The router now caps invoice creation at 120 requests a minute per client
     address. Onion wallets share one address, so this changes nothing while

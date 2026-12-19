@@ -1404,6 +1404,20 @@ if awk '/^    location \/v1\/ \{/{f=1} f{print} f&&/^    }$/{exit}' "$NUTSHELL_N
   echo "FAIL: the /v1/ prefix must not be rate limited by the router (MUTXO-NS-05)"
   exit 1
 fi
+# MUTXO-NS-24: the mint trusts CF-Connecting-IP ahead of X-Forwarded-For, so
+# every location that reaches the mint must drop it; otherwise a client picks
+# its own rate-limit key (unlimited requests, or another client's bucket).
+for spec in '= /v1/mint/quote/bolt11' '= /v1/melt/quote/bolt11' '/v1/'; do
+  block="$(awk -v p="location $spec {" 'index($0,p)>0{f=1} f{print} f&&/^    }$/{exit}' "$NUTSHELL_NGINX")"
+  if [ -z "$block" ]; then
+    echo "FAIL: nutshell nginx has no location $spec (MUTXO-NS-24)"
+    exit 1
+  fi
+  if ! printf '%s\n' "$block" | grep -Fq 'proxy_set_header CF-Connecting-IP "";'; then
+    echo "FAIL: location $spec must clear CF-Connecting-IP (MUTXO-NS-24)"
+    exit 1
+  fi
+done
 echo "✓ nutshell settings sanitiser, read-only activity and bounded log"
 
 # 0.22.1-8 visual identity: one vendored Cashu mark, served same-origin, drawn
