@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: Onionator
-version: "0.1.11"
+version: "0.1.12"
 tagline: Rotate the Tor onion address of an installed Umbrel app
 description: >-
   Onionator replaces the Tor onion address of one installed Umbrel app at a
@@ -31,6 +31,12 @@ description: >-
   bookmarks, paired clients and integrations that use the old address. This
   tool does not rotate Umbrel's own dashboard or authentication onions.
 releaseNotes: >-
+  0.1.12:
+  - Requests queued by the app are moved into a root-owned staging directory
+    before startup reads them, so a tampered file can no longer be swapped
+    while it is checked and parsed. The image is unchanged.
+
+
   0.1.11:
   - Rebuilt on Go 1.27.5, which fixes five standard-library vulnerabilities
     the scheduled scan reported on Go 1.27.4 (GO-2026-7052, GO-2026-7051,

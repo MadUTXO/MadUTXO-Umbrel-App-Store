@@ -417,12 +417,25 @@ done
 if grep -Fq 'docker stop --time 15' "$ONIONATOR_HOOK"; then echo "FAIL: onionator hook still uses docker stop --time"; exit 1; fi
 if grep -Fq 'mkdir -p "$APP_DATA_ROOT"' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must not mkdir -p the app data root"; exit 1; fi
 if grep -Fq 'chmod 0755 "$APP_DATA_ROOT" "$RESULTS_DIR"' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must not chmod an unverified results dir"; exit 1; fi
-for pat in 'POST_START=true' 'process_pending' 'write_progress()' 'PROGRESS_FILE=' 'MAX_PENDING_BYTES=4096' 'flock -n 8' 'stat -c %s' '! -L "$file"'; do
+for pat in 'POST_START=true' 'process_pending' 'write_progress()' 'PROGRESS_FILE=' 'MAX_PENDING_BYTES=4096' 'flock -n 8' 'stat -c %s' '[ -L "$file" ]'; do
   if ! grep -Fq "$pat" "$ONIONATOR_HOOK"; then echo "FAIL: onionator progress/queue guard missing: $pat"; exit 1; fi
 done
 if ! grep -Fq 'if [ "$POST_START" = true ]; then' "$ONIONATOR_HOOK"; then echo "FAIL: onionator pre-start must not rotate before post-start"; exit 1; fi
 if ! grep -Fq 'chmod 0644 "$tmp"' "$ONIONATOR_HOOK"; then echo "FAIL: onionator progress must be app-readable"; exit 1; fi
 if ! grep -Fq 'find "$PENDING_DIR" -maxdepth 1 -type f -name '\''*.json'\'' -print0' "$ONIONATOR_HOOK"; then echo "FAIL: onionator pending scan must not follow symlinks"; exit 1; fi
+# MUTXO-OR-17: root must never parse a path the app can still rewrite. Each
+# request is renamed into a root-owned 0700 staging directory and both jq reads
+# then happen on that staged path, so no check-then-read window exists.
+for pat in \
+  'INCOMING_DIR="${STATE_ROOT}/incoming"' \
+  'ensure_real_dir "$INCOMING_DIR" 0700 "incoming directory"' \
+  'mv "$file" "$INCOMING_DIR/${request_id}.json"' \
+  'process_staged "$INCOMING_DIR/${request_id}.json"'; do
+  if ! grep -Fq "$pat" "$ONIONATOR_HOOK"; then echo "FAIL: onionator staging guard missing: $pat"; exit 1; fi
+done
+if ! grep -Fq '"$STATE_ROOT/last" "$INCOMING_DIR" "$BACKUP_ROOT" 2>/dev/null' "$ONIONATOR_HOOK"; then echo "FAIL: onionator staging directory must be root-owned (MUTXO-OR-17)"; exit 1; fi
+if grep -Eq 'jq [^|]*"\$PENDING_DIR/' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must not let jq read an app-writable path (MUTXO-OR-17)"; exit 1; fi
+if grep -Fq '[ ! -L "$file" ] || continue' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must not re-check -L after reading (MUTXO-OR-17)"; exit 1; fi
 if ! grep -Fq 'madutxo-nutshell' "$ONIONATOR_HOOK"; then echo "FAIL: onionator must exclude madutxo-nutshell from rotation"; exit 1; fi
 echo "✓ onionator hook guards"
 if [ ! -x "$ONIONATOR_POST_HOOK" ]; then echo "FAIL: onionator hooks/post-start missing or not executable"; exit 1; fi

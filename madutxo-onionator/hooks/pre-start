@@ -18,6 +18,7 @@ TOR_DATA_DIR="${UMBREL_ROOT}/tor/data"
 BACKUP_ROOT="${UMBREL_ROOT}/tor/.rotate-backup"
 STATE_ROOT="${UMBREL_ROOT}/tor/.rotate-state"
 LOCK_FILE="${STATE_ROOT}/lock"
+INCOMING_DIR="${STATE_ROOT}/incoming"
 MAX_REQUESTS=5
 MAX_PENDING_BYTES=4096
 COOLDOWN_SECONDS=600
@@ -515,9 +516,55 @@ rotate_one() {
   fi
 }
 
+# Process one request that already sits in the root-owned staging directory.
+# Every check and both jq reads happen on that path, so nothing the app owns can
+# change under them (MUTXO-OR-17). Returns 0 only when a rotation was attempted,
+# which is what MAX_REQUESTS counts.
+process_staged() {
+  local file="$1" request_id app requested_at requested_epoch age size
+  if [ -L "$file" ] || [ ! -f "$file" ]; then
+    rm -f "$file"
+    return 1
+  fi
+  size="$(stat -c %s "$file" 2>/dev/null || printf '0')"
+  if [ "$size" -le 0 ] || [ "$size" -gt "$MAX_PENDING_BYTES" ]; then
+    rm -f "$file"
+    return 1
+  fi
+  request_id="$(basename "$file" .json)"
+  if ! is_valid_request_id "$request_id"; then
+    rm -f "$file"
+    return 1
+  fi
+
+  write_progress "checking" "" "" "Checking queued requests"
+  app="$(jq -r '.app_id // empty' "$file" 2>/dev/null || true)"
+  requested_at="$(jq -r '.requested_at // empty' "$file" 2>/dev/null || true)"
+  if ! is_valid_app_id "$app"; then
+    write_result "$request_id" "$app" "invalid_request" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+    rm -f "$file"
+    return 1
+  fi
+
+  requested_epoch="$(date -u -d "$requested_at" +%s 2>/dev/null || true)"
+  if [ -n "$requested_epoch" ] && [ "$requested_epoch" -gt 0 ]; then
+    age=$(( $(date +%s) - requested_epoch ))
+    if [ "$age" -gt "$PENDING_MAX_AGE_SECONDS" ]; then
+      write_result "$request_id" "$app" "expired" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+      rm -f "$file"
+      return 1
+    fi
+  fi
+
+  rotate_one "$request_id" "$app"
+  rm -f "$file"
+  return 0
+}
+
 process_pending() {
-  local file request_id app requested_at requested_epoch now age count size
+  local file request_id count
   require_real_dir "$PENDING_DIR" "pending directory" || return 0
+  require_real_dir "$INCOMING_DIR" "incoming directory" || return 0
   exec 8<"$PENDING_DIR" || return 0
   if ! flock -n 8; then
     log "pending queue is busy; leaving requests for the next start"
@@ -526,46 +573,35 @@ process_pending() {
   fi
 
   count=0
-  now="$(date +%s)"
+  # Drain anything an earlier run staged before it was killed. This directory is
+  # root-owned and 0700, so these entries cannot have been touched since.
+  for file in "$INCOMING_DIR"/*.json; do
+    [ -e "$file" ] || continue
+    [ "$count" -lt "$MAX_REQUESTS" ] || break
+    if process_staged "$file"; then
+      count=$((count + 1))
+    fi
+  done
+
   while IFS= read -r -d '' file; do
     [ "$count" -lt "$MAX_REQUESTS" ] || break
-    if [ ! -f "$file" ] || [ -L "$file" ]; then
-      continue
-    fi
-    size="$(stat -c %s "$file" 2>/dev/null || printf '0')"
-    if [ "$size" -le 0 ] || [ "$size" -gt "$MAX_PENDING_BYTES" ]; then
-      rm -f "$file"
-      continue
-    fi
     request_id="$(basename "$file" .json)"
     if ! is_valid_request_id "$request_id"; then
       rm -f "$file"
       continue
     fi
-
-    write_progress "checking" "" "" "Checking queued requests"
-    app="$(jq -r '.app_id // empty' "$file" 2>/dev/null || true)"
-    requested_at="$(jq -r '.requested_at // empty' "$file" 2>/dev/null || true)"
-    [ ! -L "$file" ] || continue
-    if ! is_valid_app_id "$app"; then
-      write_result "$request_id" "$app" "invalid_request" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-      rm -f "$file"
+    # Move the directory entry into root-owned space. rename(2) never follows a
+    # symlink, and the app cannot reach the staged path afterwards, so the
+    # checks and the reads below cannot race a writer (MUTXO-OR-17). A move that
+    # fails (the pending and state trees on different filesystems) leaves the
+    # request in place rather than parsing a path the app still controls.
+    if ! mv "$file" "$INCOMING_DIR/${request_id}.json" 2>/dev/null; then
+      log "could not stage a queued request; leaving it for the next start"
       continue
     fi
-
-    requested_epoch="$(date -u -d "$requested_at" +%s 2>/dev/null || true)"
-    if [ -n "$requested_epoch" ] && [ "$requested_epoch" -gt 0 ]; then
-      age=$((now - requested_epoch))
-      if [ "$age" -gt "$PENDING_MAX_AGE_SECONDS" ]; then
-        write_result "$request_id" "$app" "expired" "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
-        rm -f "$file"
-        continue
-      fi
+    if process_staged "$INCOMING_DIR/${request_id}.json"; then
+      count=$((count + 1))
     fi
-
-    rotate_one "$request_id" "$app"
-    rm -f "$file"
-    count=$((count + 1))
   done < <(find "$PENDING_DIR" -maxdepth 1 -type f -name '*.json' -print0 2>/dev/null)
 
   flock -u 8
@@ -596,10 +632,11 @@ main() {
   ensure_real_dir "$RESULTS_DIR" 0755 "results directory" || exit 0
   ensure_real_dir "$STATE_ROOT" 0700 "state root" || exit 0
   ensure_real_dir "$STATE_ROOT/last" 0700 "state last" || exit 0
+  ensure_real_dir "$INCOMING_DIR" 0700 "incoming directory" || exit 0
   ensure_real_dir "$BACKUP_ROOT" 0700 "backup root" || exit 0
   chmod 0755 "$APP_DATA_ROOT" 2>/dev/null || true
   chown 1000:1000 "$APP_DATA_ROOT" "$PENDING_DIR" 2>/dev/null || true
-  chown 0:0 "$RESULTS_DIR" "$STATE_ROOT" "$STATE_ROOT/last" "$BACKUP_ROOT" 2>/dev/null || true
+  chown 0:0 "$RESULTS_DIR" "$STATE_ROOT" "$STATE_ROOT/last" "$INCOMING_DIR" "$BACKUP_ROOT" 2>/dev/null || true
 
   if ! command -v flock >/dev/null 2>&1; then
     fail "flock unavailable; skipping rotation"
