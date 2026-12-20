@@ -48,7 +48,7 @@ jobs:
       - name: Trivy scan (fail on CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.13@sha256:71c5ffdc19a7f6e6532cbf4b50fe8a5376e38b8c8910208484c002e956c95ac5'
+          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.14@sha256:d9d61cc71227647dd981bb331da9b92914a72854ef7f3e05b5e38911ed6a1992'
           format: 'table'
           severity: 'CRITICAL'
           ignore-unfixed: false
@@ -59,4 +59,4 @@ jobs:
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         continue-on-error: true
         with:
-          image: 'ghcr.io/madutxo/electrs-liquid:0.6.13@sha256:71c5ffdc19a7f6e6532cbf4b50fe8a5376e38b8c8910208484c002e956c95ac5'
+          image: 'ghcr.io/madutxo/electrs-liquid:0.6.14@sha256:d9d61cc71227647dd981bb331da9b92914a72854ef7f3e05b5e38911ed6a1992'
