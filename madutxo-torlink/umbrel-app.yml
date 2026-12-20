@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: TorLink
-version: "1.11.19"
+version: "1.11.20"
 tagline: A sleek, zero-setup torrent finder and downloader in your browser terminal
 description: >-
   TorLink is a sleek, zero-setup torrent finder and downloader that lives in
@@ -36,7 +36,21 @@ description: >-
     - Concurrent downloads are capped at 3. In-app update checks are disabled;
     updates arrive through the app store.
 
+    - Searches, configured indexers and .torrent files go through a small
+    bundled Tor client, so indexers see a Tor exit instead of your box.
+    Downloads, seeding, peer connections, DHT and the built-in tracker
+    addresses use your normal connection. HTTP tracker addresses carried
+    inside a magnet or torrent also use Tor.
+
 releaseNotes: >-
+  1.11.20:
+  - Searches now go through Tor. A small bundled Tor client sidecar sends
+    source searches, your own indexers and .torrent files through the Tor
+    network, so indexers see a Tor exit instead of your box. Downloads and
+    seeding stay direct: peer connections, DHT and the built-in tracker
+    addresses do not use Tor. Because the proxy setting applies to all web
+    requests from the app, HTTP tracker addresses carried inside a magnet or
+    torrent also use Tor. Image and digest are unchanged.
   1.11.19:
   - Upstream updated to torlink v1.12.1. Search can read your own indexers
     from the config file (`indexers`: name, URL with a `{query}` slot,

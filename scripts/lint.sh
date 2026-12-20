@@ -513,39 +513,74 @@ if command -v yq >/dev/null 2>&1; then
     exit 1
   fi
   echo "✓ torlink images pinned (yq)"
-  for svc in torlink app_proxy; do
+  for svc in torlink app_proxy tor_proxy; do
     if ! yq eval ".services.$svc.security_opt[] | select(. == \"no-new-privileges:true\")" "$TORLINK_COMPOSE" | grep -q "no-new-privileges"; then
       echo "FAIL: torlink $svc missing no-new-privileges"
       exit 1
     fi
   done
   echo "✓ torlink no-new-privileges present"
-  if [ "$(yq eval '.services.torlink.read_only' "$TORLINK_COMPOSE")" != "true" ]; then
-    echo "FAIL: torlink missing read_only:true"
+  for svc in torlink tor_proxy; do
+    if [ "$(yq eval ".services.$svc.read_only" "$TORLINK_COMPOSE")" != "true" ]; then
+      echo "FAIL: $svc missing read_only:true"
+      exit 1
+    fi
+    if ! yq eval ".services.$svc.cap_drop[] | select(. == \"ALL\")" "$TORLINK_COMPOSE" | grep -q "ALL"; then
+      echo "FAIL: $svc missing cap_drop: ALL"
+      exit 1
+    fi
+    if [ "$(yq eval ".services.$svc.user" "$TORLINK_COMPOSE" | tr -d '"')" != "1000:1000" ]; then
+      echo "FAIL: $svc must run as 1000:1000"
+      exit 1
+    fi
+  done
+  echo "✓ torlink and tor_proxy read_only, cap_drop ALL, user 1000:1000"
+  if [ "$(yq eval '.services.tor_proxy.mem_limit' "$TORLINK_COMPOSE" | tr -d '"')" != "256m" ]; then
+    echo "FAIL: tor_proxy missing mem_limit 256m"
     exit 1
   fi
-  echo "✓ torlink read_only"
-  if ! yq eval '.services.torlink.cap_drop[] | select(. == "ALL")' "$TORLINK_COMPOSE" | grep -q "ALL"; then
-    echo "FAIL: torlink missing cap_drop: ALL"
+  if [ "$(yq eval '.services.tor_proxy.pids_limit' "$TORLINK_COMPOSE")" != "128" ]; then
+    echo "FAIL: tor_proxy missing pids_limit 128"
     exit 1
   fi
-  echo "✓ torlink cap_drop ALL"
-  if [ "$(yq eval '.services.torlink.user' "$TORLINK_COMPOSE" | tr -d '"')" != "1000:1000" ]; then
-    echo "FAIL: torlink must run as 1000:1000"
+  if ! yq eval '.services.tor_proxy.command[]' "$TORLINK_COMPOSE" | grep -qx -- "--HTTPTunnelPort"; then
+    echo "FAIL: tor_proxy missing --HTTPTunnelPort"
     exit 1
   fi
-  echo "✓ torlink runs as 1000:1000"
+  if ! yq eval '.services.tor_proxy.command[]' "$TORLINK_COMPOSE" | grep -qx -- "0.0.0.0:8118"; then
+    echo "FAIL: tor_proxy must listen for the HTTP tunnel on 0.0.0.0:8118"
+    exit 1
+  fi
+  if ! yq eval '.services.tor_proxy.command[]' "$TORLINK_COMPOSE" | grep -qx -- "--SocksPort"; then
+    echo "FAIL: tor_proxy missing --SocksPort"
+    exit 1
+  fi
+  if ! yq eval '.services.torlink.depends_on[]' "$TORLINK_COMPOSE" | grep -qx "tor_proxy"; then
+    echo "FAIL: torlink must depend on tor_proxy"
+    exit 1
+  fi
+  if [ "$(yq eval '.services.tor_proxy.logging.options.max-size' "$TORLINK_COMPOSE" | tr -d '"')" != "10m" ]; then
+    echo "FAIL: tor_proxy missing log rotation"
+    exit 1
+  fi
 else
   if grep -E "image:.*:[^ ]+" "$TORLINK_COMPOSE" | grep -v "@sha256:" | grep -v "^#"; then echo "FAIL: torlink unpinned"; exit 1; fi
   echo "✓ torlink images pinned"
-  for svc in torlink app_proxy; do
+  for svc in torlink app_proxy tor_proxy; do
     if ! grep -A30 "  $svc:" "$TORLINK_COMPOSE" | grep -q "no-new-privileges:true"; then echo "FAIL: torlink $svc missing no-new-privileges"; exit 1; fi
   done
   echo "✓ torlink no-new-privileges present"
-  if ! grep -A30 "  torlink:" "$TORLINK_COMPOSE" | grep -q "read_only: true"; then echo "FAIL: torlink missing read_only:true"; exit 1; fi
-  echo "✓ torlink read_only"
-  if ! grep -A30 "  torlink:" "$TORLINK_COMPOSE" | grep -q -- "- ALL"; then echo "FAIL: torlink missing cap_drop: ALL"; exit 1; fi
-  echo "✓ torlink cap_drop ALL"
+  for svc in torlink tor_proxy; do
+    if ! grep -A30 "  $svc:" "$TORLINK_COMPOSE" | grep -q "read_only: true"; then echo "FAIL: $svc missing read_only:true"; exit 1; fi
+    if ! grep -A30 "  $svc:" "$TORLINK_COMPOSE" | grep -q -- "- ALL"; then echo "FAIL: $svc missing cap_drop: ALL"; exit 1; fi
+  done
+  echo "✓ torlink and tor_proxy read_only and cap_drop ALL"
+  if ! grep -A30 "  tor_proxy:" "$TORLINK_COMPOSE" | grep -q "mem_limit: 256m"; then echo "FAIL: tor_proxy missing mem_limit 256m"; exit 1; fi
+  if ! grep -A30 "  tor_proxy:" "$TORLINK_COMPOSE" | grep -q "pids_limit: 128"; then echo "FAIL: tor_proxy missing pids_limit 128"; exit 1; fi
+  if ! grep -q "HTTPTunnelPort" "$TORLINK_COMPOSE" || ! grep -q "0.0.0.0:8118" "$TORLINK_COMPOSE"; then echo "FAIL: tor_proxy missing HTTP tunnel listener"; exit 1; fi
+  if ! grep -q "SocksPort" "$TORLINK_COMPOSE"; then echo "FAIL: tor_proxy missing SocksPort"; exit 1; fi
+  if ! grep -q "tor_proxy" "$TORLINK_COMPOSE"; then echo "FAIL: torlink missing tor_proxy dependency"; exit 1; fi
+  if ! grep -q "max-size:" "$TORLINK_COMPOSE"; then echo "FAIL: tor_proxy missing log rotation"; exit 1; fi
 fi
 if grep -q "privileged: true" "$TORLINK_COMPOSE"; then echo "FAIL: torlink privileged"; exit 1; fi
 echo "✓ torlink No privileged"
@@ -557,6 +592,18 @@ for env in TORLINK_NO_WEBRTC TORLINK_NO_UTP TORLINK_NO_UPDATE_CHECK; do
   if ! grep -q "$env" "$TORLINK_COMPOSE"; then echo "FAIL: torlink missing $env"; exit 1; fi
 done
 echo "✓ torlink runtime hardening env present"
+for env in NODE_USE_ENV_PROXY=1 HTTP_PROXY=http://tor_proxy:8118 HTTPS_PROXY=http://tor_proxy:8118; do
+  if ! grep -Fq -- "- $env" "$TORLINK_COMPOSE"; then echo "FAIL: torlink missing $env"; exit 1; fi
+done
+NO_PROXY_LINE="$(grep -E '^[[:space:]]*-[[:space:]]*"?NO_PROXY=' "$TORLINK_COMPOSE" | head -n1)"
+if [ -z "$NO_PROXY_LINE" ]; then echo "FAIL: torlink missing NO_PROXY"; exit 1; fi
+for host in localhost 127.0.0.1 tracker.opentrackr.org tracker.openbittorrent.com tracker.dler.org tracker.tamersunion.org; do
+  case ",${NO_PROXY_LINE#*NO_PROXY=}," in
+    *",$host,"*) ;;
+    *) echo "FAIL: torlink NO_PROXY missing $host"; exit 1 ;;
+  esac
+done
+echo "✓ torlink searches use Tor proxy and tracker hosts stay direct"
 if ! grep -q "STORAGE_DOWNLOADS" "$TORLINK_APP"; then echo "FAIL: torlink missing STORAGE_DOWNLOADS permission"; exit 1; fi
 if ! grep -q "dataRoot: data" "$TORLINK_APP"; then echo "FAIL: torlink missing storage.dataRoot"; exit 1; fi
 echo "✓ torlink downloads permission and storage root"

@@ -36,6 +36,8 @@ services:
     pids_limit: 512
     expose:
       - "7681"
+    depends_on:
+      - tor_proxy
     healthcheck:
       test: ["CMD-SHELL", "node -e \"fetch('http://127.0.0.1:7681/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\""]
       interval: 30s
@@ -54,6 +56,46 @@ services:
       - TMUX_TMPDIR=/state/tmux
       - TERM=xterm-256color
       - LANG=C.UTF-8
+      # Searches, configured indexers and .torrent fetches go through Tor so
+      # indexers see a Tor exit, not the box. Localhost and the built-in HTTP
+      # tracker announcements stay direct so downloads and seeding are not
+      # proxied. Node's proxy switch is global: any other HTTP(S) tracker URL
+      # inside a magnet or torrent also uses Tor; peer TCP, UDP trackers and
+      # DHT stay direct.
+      - NODE_USE_ENV_PROXY=1
+      - HTTP_PROXY=http://tor_proxy:8118
+      - HTTPS_PROXY=http://tor_proxy:8118
+      - NO_PROXY=localhost,127.0.0.1,tracker.opentrackr.org,tracker.openbittorrent.com,tracker.dler.org,tracker.tamersunion.org
     volumes:
       - ${APP_DATA_DIR}/data:/state
       - ${UMBREL_ROOT}/data/storage/downloads:/downloads
+
+  tor_proxy:
+    image: ghcr.io/getumbrel/tor:0.4.9.14@sha256:7663d18fe37b3edd97c859aa36bb5eeaa328d86c57729db0433dff430e8abd8d
+    user: "1000:1000"
+    restart: on-failure
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    mem_limit: 256m
+    pids_limit: 128
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    command:
+      - --SocksPort
+      - "0"
+      - --HTTPTunnelPort
+      - "0.0.0.0:8118"
+      - --DataDirectory
+      - /tmp/tor-data
+      - --ClientOnly
+      - "1"
+      - --Log
+      - "notice stdout"
