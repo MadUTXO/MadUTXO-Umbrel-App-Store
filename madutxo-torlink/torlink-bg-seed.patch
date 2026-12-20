@@ -84,7 +84,7 @@ index 22f9d82..7fd6d58 100644
    });
  });
 diff --git a/src/download/queue.ts b/src/download/queue.ts
-index bad7cdd..359e63e 100644
+index f03d6e7..6a36231 100644
 --- a/src/download/queue.ts
 +++ b/src/download/queue.ts
 @@ -43,6 +43,9 @@ const STRAY_TICKS = 2; // consecutive stray polls before flagging missing (~1s)
@@ -97,7 +97,7 @@ index bad7cdd..359e63e 100644
  
  // A magnet with no peers never fires onMetadata or onError, so a metadata-only
  // fetch (fetchAndExportTorrent) would otherwise hang forever. Give up after
-@@ -343,48 +346,59 @@ export class DownloadQueue extends EventEmitter {
+@@ -375,48 +378,59 @@ export class DownloadQueue extends EventEmitter {
    private complete(it: QueueItem): void {
      this.recordHistory(it);
      this.items.delete(it.id);
@@ -186,7 +186,7 @@ index bad7cdd..359e63e 100644
        it.progress = Math.min(100, Math.round(s.progress * 100));
        it.downloadedBytes = s.downloaded;
        if (s.total) it.totalBytes = s.total;
-@@ -473,6 +487,10 @@ export class DownloadQueue extends EventEmitter {
+@@ -506,6 +520,10 @@ export class DownloadQueue extends EventEmitter {
      // Respect the cap on manual resume: start if a slot is free, else re-queue.
      const start = this.maxDownloads === 0 || this.activeCount < this.maxDownloads;
      it.status = start ? "downloading" : "queued";
@@ -197,7 +197,7 @@ index bad7cdd..359e63e 100644
      if (start) {
        this.startEngine(it);
        this.ensurePoll();
-@@ -702,11 +720,10 @@ export class DownloadQueue extends EventEmitter {
+@@ -780,11 +798,10 @@ export class DownloadQueue extends EventEmitter {
      for (const r of records) {
        const h = this.history.find((x) => x.id === r.id);
        if (!h) continue;
@@ -214,10 +214,10 @@ index bad7cdd..359e63e 100644
      if (opts.safe) void this.persistSeeds();
    }
 diff --git a/src/download/types.ts b/src/download/types.ts
-index fc87329..ce1d8f7 100644
+index 7c5043f..a2798c2 100644
 --- a/src/download/types.ts
 +++ b/src/download/types.ts
-@@ -38,4 +38,9 @@ export interface QueueItem {
+@@ -40,6 +40,11 @@ export interface QueueItem {
    addedAt: number;
    // Carried from add() into the history entry on completion (see HistoryItem).
    seedTimeMs?: number;
@@ -226,4 +226,6 @@ index fc87329..ce1d8f7 100644
 +  noPeerSince?: number;
 +  // Set by the 3h no-peer auto-pause; cleared on any manual resume.
 +  pausedForNoPeers?: boolean;
- }
+   // The torrent is private (BEP 27): announced to its own trackers only, with
+   // no DHT and no peer exchange. Known from its .torrent file when it was added
+   // from one, else from its metadata once that arrives. Carried into history,

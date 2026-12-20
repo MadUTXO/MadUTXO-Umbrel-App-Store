@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: TorLink
-version: "1.11.18"
+version: "1.11.19"
 tagline: A sleek, zero-setup torrent finder and downloader in your browser terminal
 description: >-
   TorLink is a sleek, zero-setup torrent finder and downloader that lives in
@@ -37,6 +37,23 @@ description: >-
     updates arrive through the app store.
 
 releaseNotes: >-
+  1.11.19:
+  - Upstream updated to torlink v1.12.1. Search can read your own indexers
+    from the config file (`indexers`: name, URL with a `{query}` slot,
+    optional categories; RSS or Atom), shown beside the built-in sources.
+    Private torrents keep to their own trackers (no DHT or peer exchange),
+    and a seed older than that flag restarts from its kept file. Unchanged
+    seed files skip re-verification and checks run one at a time, so starts
+    are faster. The interface now loads production React/Ink builds for
+    smoother rendering. Downloads and seeding lists page with PgUp/PgDn and
+    Home/End; long seeding lists no longer drop middle rows; `--help` fits
+    one screen and details moved to `help <topic>`. Config accepts
+    `"seasonal": false` to skip the December splash snow and
+    `"corners": "square"`. Safer handling: indexer URLs and torrent links
+    stay out of the window, errors and crash log; a torrent file must match
+    its info hash; indexer credentials in URLs are refused; saved state
+    files are owner-only; unknown config keys are kept when settings save.
+    Seeding stays opt-in as before.
   1.11.18:
   - The Node.js runtime moved to 22.24.0, the security release that fixes four
     high-severity issues in the runtime's HTTP/2 and TLS handling. No other

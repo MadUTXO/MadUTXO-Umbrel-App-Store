@@ -2,11 +2,11 @@
 
 FROM node:22.24.0-bookworm-slim@sha256:bb1bfa8eeb0ecbb463fc52f1b689d147b73f53cc57ab6cf0d22eb27504e27070 AS build
 
-# Pinned upstream commit (baairon/torlink v1.11.1 release commit). The tag
-# commit and the feature commit it releases (#216) are unsigned; accepted
-# because the build fixes it by SHA, the image is digest-pinned, and the
-# runtime never re-fetches upstream (TORLINK_NO_UPDATE_CHECK=1).
-ARG TORLINK_SHA=5e89f6fd067c28f2c091c4beb9a82838e1b34cc5
+# Pinned upstream commit (baairon/torlink v1.12.1 release commit). The tag
+# commit is unsigned; accepted because the build fixes it by SHA, the image is
+# digest-pinned, and the runtime never re-fetches upstream
+# (TORLINK_NO_UPDATE_CHECK=1).
+ARG TORLINK_SHA=40c8c7e0503907b0bde8fbbdcd949e3e1ff4482d
 ARG TARGETARCH
 ARG TTYD_VERSION=1.7.7
 
