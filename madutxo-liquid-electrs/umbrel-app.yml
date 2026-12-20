@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-liquid-electrs
 category: bitcoin
 name: Electrs Liquid
-version: "1.0.8"
+version: "1.0.9"
 tagline: Personal Electrum server for the Liquid Network
 description: >-
   Run your personal Electrum server for the Liquid Network and connect your
@@ -42,6 +42,14 @@ description: >-
 
 
 releaseNotes: >-
+  1.0.9:
+  - Updated the Electrs engine to the current pinned new-index revision.
+    Mempool replacements are now reconciled before insertion, including the
+    Liquid asset index eviction on replacement, and stale mempool snapshots
+    are revalidated. Electrum subscription updates are delta-driven, so new
+    blocks reach scripthash-only subscribers, and a slow daemon RPC call keeps
+    its client slot until it answers. No index, database, port or
+    configuration changes.
   1.0.8:
   - The nginx web sidecar moved to 1.30.9, the release that fixes the
     CVE-2026-137663 family of issues. No Electrs image, index, port or setting
