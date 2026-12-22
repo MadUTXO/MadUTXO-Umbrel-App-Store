@@ -1334,6 +1334,20 @@ if ! grep -Fq 'Log in to GHCR' "$ROOT/.github/workflows/scan-nutshell.yml"; then
   echo "FAIL: scan-nutshell.yml missing GHCR login"
   exit 1
 fi
+# Scans must never hold the package-write PAT: a scheduled scan only reads,
+# so every scan-*.yml logs in with the read-only GITHUB_TOKEN or stays
+# anonymous. Pin it so a regression fails lint, not only a scan.
+for wf in "$ROOT"/.github/workflows/scan-*.yml; do
+  if grep -Fq 'GHCR_PAT' "$wf"; then
+    echo "FAIL: $(basename "$wf") must not use GHCR_PAT; use GITHUB_TOKEN with packages: read"
+    exit 1
+  fi
+  if grep -Fq 'Log in to GHCR' "$wf" && ! grep -Fq 'secrets.GITHUB_TOKEN' "$wf"; then
+    echo "FAIL: $(basename "$wf") logs in to GHCR without GITHUB_TOKEN"
+    exit 1
+  fi
+done
+echo "✓ scans never use the package-write PAT"
 echo "✓ nutshell manifest, hardened build, rate limits and scan wiring"
 echo "✓ nutshell least-privilege bakery and suppression policy"
 

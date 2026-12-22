@@ -52,14 +52,15 @@ jobs:
           echo "anonymous manifest pull: $code"
           test "$code" = 200
 
-      # GHCR_PAT so the strict scan pulls with an authenticated request, which
-      # avoids anonymous rate limits now that the package is public.
+      # GITHUB_TOKEN (packages: read) so the strict scan pulls with an
+      # authenticated request, which avoids anonymous rate limits now that the
+      # package is public; the package-write PAT stays on the build workflows.
       - name: Log in to GHCR
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
-          password: ${{ secrets.GHCR_PAT }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Trivy scan (fail on CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
