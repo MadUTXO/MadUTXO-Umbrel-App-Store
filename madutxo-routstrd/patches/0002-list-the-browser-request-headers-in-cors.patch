@@ -1,0 +1,36 @@
+diff --git a/src/proxy.test.ts b/src/proxy.test.ts
+index b76b9d9..98c2daa 100644
+--- a/src/proxy.test.ts
++++ b/src/proxy.test.ts
+@@ -801,6 +801,18 @@ describe("Model Allowlist Enforcement (AUTH-001)", () => {
+       for (const header of ["x-api-key", "anthropic-version", "anthropic-beta"]) expect(allowed).toContain(header);
+       expect(upstream.calls).toHaveLength(0);
+     });
++
++    it("allows the bootstrap-token and model-path headers in preflights", async () => {
++      proxy = new AuthProxy(makeConfig(tmp.dbPath));
++      const res = await proxy.handle(new Request("http://localhost:8008/v1/models", {
++        method: "OPTIONS",
++        headers: { "Access-Control-Request-Headers": "x-routstr-bootstrap-token,x-routstr-model-path" },
++      }));
++      expect(res.status).toBe(204);
++      const allowed = res.headers.get("Access-Control-Allow-Headers")!.toLowerCase();
++      for (const header of ["x-routstr-bootstrap-token", "x-routstr-model-path"]) expect(allowed).toContain(header);
++      expect(upstream.calls).toHaveLength(0);
++    });
+   });
+ 
+   // --- Bearer path tests ---
+diff --git a/src/proxy.ts b/src/proxy.ts
+index 5d4d6a3..b972030 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -1314,7 +1314,7 @@ export class AuthProxy {
+     "Access-Control-Allow-Origin": "*",
+     "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
+     "Access-Control-Allow-Headers":
+-      "Authorization, X-Api-Key, Anthropic-Version, Anthropic-Beta, Content-Type, X-Cashu, X-Routstr-Model",
++      "Authorization, X-Api-Key, Anthropic-Version, Anthropic-Beta, Content-Type, X-Cashu, X-Routstr-Model, X-Routstr-Model-Path, X-Routstr-Bootstrap-Token",
+     "Access-Control-Expose-Headers":
+       "X-Cashu, X-Routstr-Request-Id, X-Routstr-Cost-Msats, X-Routstr-Cost-Usd, X-Routstr-Input-Cost-Msats, X-Routstr-Output-Cost-Msats, X-Routstr-Quota-Limit-Sats, X-Routstr-Quota-Used-Sats, X-Routstr-Quota-Reset, Retry-After",
+     "Access-Control-Max-Age": "86400",
