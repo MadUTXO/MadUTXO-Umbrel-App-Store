@@ -694,6 +694,33 @@ if ! grep -qE 'return 302 /terminal/;' "$ROUTSTRD_NGINX"; then
 fi
 echo "✓ routstrd entry redirect is local"
 
+# Inference is the only surface a stolen API key reaches, so it needs a bound on
+# how fast and how many at once. The key must stay empty for non-inference paths,
+# or management traffic is throttled too.
+if ! grep -qE '^[[:space:]]*1 \$fwd_for;$' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd limiter key must be \$fwd_for on inference only"
+  exit 1
+fi
+echo "✓ routstrd limiter keyed on the resolved client address"
+for zone in 'limit_conn_zone \$limit_key' 'limit_req_zone \$limit_key'; do
+  if ! grep -qE "^[[:space:]]*${zone}[[:space:]]" "$ROUTSTRD_NGINX"; then
+    echo "FAIL: routstrd nginx missing ${zone%% *}"
+    exit 1
+  fi
+done
+echo "✓ routstrd rate and concurrency zones use that key"
+if ! grep -qE '^[[:space:]]*limit_(conn|req)_status[[:space:]]+429;' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd limiter must answer 429"
+  exit 1
+fi
+echo "✓ routstrd limiter answers 429"
+if ! grep -qE '^[[:space:]]*limit_conn conn_per_client ' "$ROUTSTRD_NGINX" \
+   || ! grep -qE '^[[:space:]]*limit_req zone=req_per_client ' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd nginx must apply both limits inside location /"
+  exit 1
+fi
+echo "✓ routstrd limits applied to the gatekeeper location"
+
 echo "--- rustdesk-server checks ---"
 RUSTDESK_COMPOSE="$ROOT/madutxo-rustdesk-server/docker-compose.yml"
 RUSTDESK_APP="$ROOT/madutxo-rustdesk-server/umbrel-app.yml"
