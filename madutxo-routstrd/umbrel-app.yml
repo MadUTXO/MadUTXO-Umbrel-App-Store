@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.19"
+version: "0.5.20"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,15 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.20:
+  - A correction to the rate limiter added in 0.5.19. It applied to the health
+    check and the model list as well as to AI requests, and a client that
+    reached the app from the box itself could use up the 16 slots and leave the
+    health check unanswered, which makes Umbrel think the app is unhealthy and
+    restart it. The limit now covers AI completions only; the health check, the
+    model list and the management pages are never throttled. Same 30 per second,
+    burst 60, 16 at once for completions. No wallet or data change: your wallet,
+    terminal session and settings are untouched, so do not uninstall.
   0.5.19:
   - A security pass on the gatekeeper in front of the router. The model
     allowlist now keeps being enforced when the model list cannot be fetched;

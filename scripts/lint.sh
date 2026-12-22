@@ -694,14 +694,30 @@ if ! grep -qE 'return 302 /terminal/;' "$ROUTSTRD_NGINX"; then
 fi
 echo "✓ routstrd entry redirect is local"
 
-# Inference is the only surface a stolen API key reaches, so it needs a bound on
-# how fast and how many at once. The key must stay empty for non-inference paths,
-# or management traffic is throttled too.
-if ! grep -qE '^[[:space:]]*1 \$fwd_for;$' "$ROUTSTRD_NGINX"; then
-  echo "FAIL: routstrd limiter key must be \$fwd_for on inference only"
+# /v1 is the only surface that touches the wallet queue, so it is the only one
+# bounded on rate and concurrency. The key must stay empty elsewhere, and above
+# all /health must not sit in the limiter map: the container healthcheck calls it
+# from 127.0.0.1, so a client resolving to that same address could otherwise
+# starve the probe and get a perfectly healthy app marked unhealthy.
+if ! grep -qE '^[[:space:]]*map[[:space:]]+\$uri[[:space:]]+\$limit_path' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd limiter needs its own map (\$limit_path)"
   exit 1
 fi
-echo "✓ routstrd limiter keyed on the resolved client address"
+LIMIT_MAP=$(awk '/^[[:space:]]*map[[:space:]]+\$uri[[:space:]]+\$limit_path/{f=1} f{print} f && /^[[:space:]]*\}/{exit}' "$ROUTSTRD_NGINX")
+case "$LIMIT_MAP" in
+  *'"~^/v1(/|$)"'*) : ;;
+  *) echo "FAIL: routstrd limiter map must cover /v1"; exit 1 ;;
+esac
+case "$LIMIT_MAP" in
+  *'/health'*|*'/models'*|*'/ping'*)
+    echo "FAIL: routstrd limiter map must not include /health, /models or /ping"
+    exit 1 ;;
+esac
+if ! grep -qE '^[[:space:]]*1 \$fwd_for;$' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd limiter key must be \$fwd_for on /v1 only"
+  exit 1
+fi
+echo "✓ routstrd limiter keyed on the resolved client address, /v1 only"
 for zone in 'limit_conn_zone \$limit_key' 'limit_req_zone \$limit_key'; do
   if ! grep -qE "^[[:space:]]*${zone}[[:space:]]" "$ROUTSTRD_NGINX"; then
     echo "FAIL: routstrd nginx missing ${zone%% *}"
