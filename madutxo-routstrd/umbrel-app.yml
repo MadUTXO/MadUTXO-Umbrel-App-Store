@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.18"
+version: "0.5.19"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,17 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.19:
+  - A security pass on the gatekeeper in front of the router. The model
+    allowlist now keeps being enforced when the model list cannot be fetched;
+    only AI requests are rate- and concurrency-limited per client address
+    (30 per second, burst 60, 16 at once), so one client cannot occupy every
+    worker; a request that sends its credentials twice is accepted; a typo in
+    your npub is logged instead of taking the app down, and the other admins
+    keep working; and a browser client may send the two headers it needs. The
+    image's nginx comes from the same Debian release as the base, and the
+    container log is capped at 30 MB. No wallet or data change: your wallet,
+    terminal session and settings are untouched, so do not uninstall.
   0.5.18:
   - The Bun runtime in the image moved to 1.4.5, a security release that
     updates its TLS, DNS, HTTP/3 and zlib libraries. Nothing else changed: your

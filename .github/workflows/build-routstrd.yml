@@ -43,7 +43,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.5.17
+      - name: Build and push 0.5.18
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
           context: ./madutxo-routstrd
@@ -51,12 +51,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/routstrd:0.5.17
+            ghcr.io/madutxo/routstrd:0.5.18
           labels: |
             org.opencontainers.image.title=Routstrd Remote
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
             org.opencontainers.image.revision=4a2a784f37383f9f4f04a98b4f08f269c15242f1
-            org.opencontainers.image.version=0.5.17
+            org.opencontainers.image.version=0.5.18
             com.madutxo.gatekeeper.revision=4a2a784f37383f9f4f04a98b4f08f269c15242f1
           cache-from: type=gha
           cache-to: type=gha,mode=max
@@ -65,7 +65,7 @@ jobs:
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
-          image: ghcr.io/madutxo/routstrd:0.5.17
+          image: ghcr.io/madutxo/routstrd:0.5.18
 
       # Gate is the store gate: any fixable CRITICAL or HIGH fails the build.
       # The image carries no fixable HIGH once the build-only bunx sandbox is
@@ -77,7 +77,7 @@ jobs:
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/routstrd:0.5.17'
+          image-ref: 'ghcr.io/madutxo/routstrd:0.5.18'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'
