@@ -18,6 +18,8 @@ ARG ROUTSTRD_SHA512=tlXwxdL5bFKYDhJe3yccunjHKU1WznqYuTvjCgwzDzzBSy6kJgqG1Shmuxtx
 # every patch is applied on top of it, so the change is reviewable here and the
 # build fails if upstream moves under it. `routstrd-auth-model-cache` keeps the
 # model allowlist enforced when the Nostr fetch of it fails; ledger MUTXO-RR-25.
+# Patch 0004 gives the public routes a bounded idle timeout instead of Bun's
+# 10 s default; ledger MUTXO-RR-34.
 COPY patches /patches
 
 ENV BUN_INSTALL=/usr/local/bun
@@ -35,6 +37,7 @@ RUN git clone https://github.com/Routstr/routstrd-remote.git . \
     && test "$(git rev-parse HEAD)" = "${ROUTSTRD_REMOTE_SHA}" \
     && git apply --whitespace=error /patches/*.patch \
     && grep -q routstr_auth_model_cache src/store.ts \
+    && grep -q holdPublicRouteOpen src/proxy.ts \
     && bun install --frozen-lockfile --production \
     && rm -rf /src/.git
 

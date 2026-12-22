@@ -1,0 +1,139 @@
+diff --git a/src/proxy.test.ts b/src/proxy.test.ts
+index 98c2daa..46cc960 100644
+--- a/src/proxy.test.ts
++++ b/src/proxy.test.ts
+@@ -8,6 +8,7 @@ import {
+   AuthProxy,
+   BOOTSTRAP_TOKEN_HEADER,
+   MAX_MANAGEMENT_BODY_BYTES,
++  PUBLIC_ROUTE_TIMEOUT_SECONDS,
+ } from "./proxy";
+ import { validateNIP98Request } from "./nip98";
+ import { normalizePublicUrl, type AuthProxyConfig } from "./config";
+@@ -2623,3 +2624,76 @@ describe("last admin guard", () => {
+     expect((await res.json()).removed).toBe(true);
+   });
+ });
++
++describe("request idle timeout", () => {
++  let tmp: { dbPath: string; cleanup: () => void };
++  let proxy: AuthProxy;
++  let upstream: ReturnType<typeof mockFetchUpstream>;
++
++  beforeEach(() => {
++    tmp = createTmpDb();
++    upstream = mockFetchUpstream();
++    proxy = new AuthProxy(makeConfig(tmp.dbPath));
++  });
++
++  afterEach(() => {
++    proxy.close();
++    upstream.restore();
++    tmp.cleanup();
++  });
++
++  function serverStub() {
++    const calls: { request: Request; seconds: number }[] = [];
++    return {
++      calls,
++      server: {
++        timeout(request: Request, seconds: number) {
++          calls.push({ request, seconds });
++        },
++      },
++    };
++  }
++
++  it("gives public routes a bounded timeout instead of Bun's 10 s default", async () => {
++    for (const path of ["/health", "/ping", "/models", "/v1/models"]) {
++      const stub = serverStub();
++      const req = new Request(`http://localhost:8008${path}`, { method: "GET" });
++      const res = await proxy.handle(req, { server: stub.server });
++      expect(res.status).toBe(200);
++      expect(stub.calls).toHaveLength(1);
++      expect(stub.calls[0]!.request).toBe(req);
++      expect(stub.calls[0]!.seconds).toBe(PUBLIC_ROUTE_TIMEOUT_SECONDS);
++      expect(PUBLIC_ROUTE_TIMEOUT_SECONDS).toBeGreaterThan(10);
++    }
++  });
++
++  it("does not lift the timeout for an anonymous request", async () => {
++    const stub = serverStub();
++    const req = new Request("http://localhost:8008/v1/chat/completions", {
++      method: "POST",
++      headers: { "Content-Type": "application/json" },
++      body: JSON.stringify({ model: TEST_MODELS[0], messages: [] }),
++    });
++    const res = await proxy.handle(req, { server: stub.server });
++    expect(res.status).toBe(401);
++    expect(stub.calls).toHaveLength(0);
++  });
++
++  it("keeps lifting the timeout entirely after Bearer auth", async () => {
++    setClients(tmp.dbPath, [TEST_CLIENT]);
++    setModels(tmp.dbPath, TEST_MODELS);
++    const stub = serverStub();
++    const req = new Request("http://localhost:8008/v1/chat/completions", {
++      method: "POST",
++      headers: {
++        "Authorization": `Bearer ${TEST_API_KEY}`,
++        "Content-Type": "application/json",
++      },
++      body: JSON.stringify({ model: TEST_MODELS[0], messages: [] }),
++    });
++    const res = await proxy.handle(req, { server: stub.server });
++    expect(res.status).toBe(200);
++    expect(stub.calls).toHaveLength(1);
++    expect(stub.calls[0]!.seconds).toBe(0);
++  });
++});
+diff --git a/src/proxy.ts b/src/proxy.ts
+index b972030..bab7a05 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -49,6 +49,17 @@ export const MAX_MANAGEMENT_BODY_BYTES = 1024 * 1024;
+ const MISSING_MANAGEMENT_AUTH =
+   "Missing Authorization header. This endpoint requires NIP-98 auth from a registered npub/pubkey.";
+ 
++/**
++ * Bun's default idle timeout is 10 s. That is fine for an anonymous request
++ * that should not park a socket, but the public routes (`/health`, `/ping`,
++ * `/models` and the model provider/path lookups) are never authenticated, and
++ * under a load burst the daemon can take longer than 10 s to answer them. A
++ * timed-out `/health` becomes an nginx 502 and can get a healthy app marked
++ * unhealthy, so those routes get a bounded, generous timeout instead of the
++ * default. Authenticated routes still lift the timeout entirely.
++ */
++export const PUBLIC_ROUTE_TIMEOUT_SECONDS = 60;
++
+ function generateBootstrapToken(): string {
+   const bytes = crypto.getRandomValues(new Uint8Array(24));
+   return btoa(String.fromCharCode(...bytes))
+@@ -200,6 +211,15 @@ export class AuthProxy {
+     ctx?.server?.timeout(req, 0);
+   }
+ 
++  /**
++   * Public routes are never authenticated, so they cannot use
++   * holdConnectionOpen. Give them a bounded timeout long enough for a busy
++   * daemon to answer a probe or a model list, instead of Bun's 10 s default.
++   */
++  private holdPublicRouteOpen(ctx: RequestContext | undefined, req: Request): void {
++    ctx?.server?.timeout(req, PUBLIC_ROUTE_TIMEOUT_SECONDS);
++  }
++
+   /**
+    * The first-admin slot is claimable only with the startup token. Saying so
+    * plainly beats a generic 403, because the fix is "copy the token from the
+@@ -1092,7 +1112,10 @@ export class AuthProxy {
+       return this.json({ error: "Not found." }, 404);
+     }
+ 
+-    if (access === "public") return this.forward(req);
++    if (access === "public") {
++      this.holdPublicRouteOpen(ctx, req);
++      return this.forward(req);
++    }
+ 
+     // Unknown routes must never fall through to member access, even for a
+     // valid administrator. Preserve the credential-specific denial for keys.

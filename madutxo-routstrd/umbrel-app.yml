@@ -10,7 +10,7 @@ environment:
     note: "Your Nostr public key (npub1...). It is added as an admin identity so you can manage this node from your own devices. Changing this restarts the app."
 category: ai
 name: Routstrd Remote
-version: "0.5.20"
+version: "0.5.21"
 tagline: Self-hosted Routstr AI router with a Cashu wallet
 description: >-
   Routstrd Remote is the official Dockerized Routstrd instance for teams. It runs
@@ -29,6 +29,14 @@ description: >-
   treat them like the wallet itself.
   
 releaseNotes: >-
+  0.5.21:
+  - The helper in front of the router no longer cuts off the health check, the
+    model list and the other public pages after 10 seconds. Under a heavy load
+    burst those answers could take longer than that, which gave a 502 from the
+    app's own web server even though the router was healthy. They now get a
+    generous timeout of their own; signed-in requests keep waiting as long as
+    before. No wallet or data change: your wallet, terminal session and settings
+    are untouched, so do not uninstall.
   0.5.20:
   - A correction to the rate limiter added in 0.5.19. It applied to the health
     check and the model list as well as to AI requests, and a client that
