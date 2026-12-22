@@ -8,7 +8,7 @@ Include the app, version, image digest, Umbrel/umbrelOS version, reproduction an
 
 ## Scope
 
-- The five app packages in this store, their compose files, Dockerfiles, hooks, routers and CI.
+- The seven app packages in this store, their compose files, Dockerfiles, hooks, routers and CI.
 - Upstream bugs only when our packaging makes the impact worse; otherwise report upstream.
 
 Not in scope: umbrelOS itself, the Umbrel app store, upstream projects' own infrastructure.
