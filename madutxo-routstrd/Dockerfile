@@ -86,9 +86,11 @@ ARG TTYD_VERSION=1.7.7
 # Upgrade the base packages at build time so the image does not ship the base
 # layer's stale Debian CVE inventory (routstrd-findings F-R-01).
 #
-# nginx comes from nginx.org, the official upstream build: Debian bookworm
-# only ships 1.22.1, with no fix for the 2026-11 HTTP/2 CVEs (Nginx2Root:
-# CVE-2026-123007, CVE-2026-123633). Pin the exact package version.
+# nginx comes from nginx.org, the official upstream build: the Debian archive
+# lags its fixes (Nginx2Root: CVE-2026-123007, CVE-2026-123633). The base is
+# trixie, so the nginx suite must be trixie too: a bookworm package on a trixie
+# base drags bookworm-era library and ABI expectations into the image. Pin the
+# exact package version.
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade -y \
         -o Dpkg::Options::=--force-confold \
@@ -97,14 +99,14 @@ RUN apt-get update \
         ca-certificates curl supervisor tmux gnupg \
     && curl -fsSL https://nginx.org/keys/nginx_signing.key \
         | gpg --dearmor -o /usr/share/keyrings/nginx-archive-keyring.gpg \
-    && echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian bookworm nginx" \
+    && echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/debian trixie nginx" \
         > /etc/apt/sources.list.d/nginx.list \
     && printf 'Package: *\nPin: origin nginx.org\nPin-Priority: 510\n' \
         > /etc/apt/preferences.d/nginx.pref \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
         -o Dpkg::Options::=--force-confold \
-        nginx=1.30.9-1~bookworm \
+        nginx=1.30.9-1~trixie \
     && rm -rf /var/lib/apt/lists/*
 
 # Use the x64-baseline Bun build on amd64 so older CPUs without AVX2 do not
