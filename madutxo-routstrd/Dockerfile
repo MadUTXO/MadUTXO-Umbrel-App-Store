@@ -14,6 +14,12 @@ ARG ROUTSTRD_REMOTE_SHA=4a2a784f37383f9f4f04a98b4f08f269c15242f1
 ARG ROUTSTRD_VERSION=0.5.2
 ARG ROUTSTRD_SHA512=tlXwxdL5bFKYDhJe3yccunjHKU1WznqYuTvjCgwzDzzBSy6kJgqG1ShmuxtxkLo6jVVQ0tEw6p/k1gnV5ZLeAQ==
 
+# Local patches against the pinned gatekeeper. The pin stays a plain commit and
+# every patch is applied on top of it, so the change is reviewable here and the
+# build fails if upstream moves under it. `routstrd-auth-model-cache` keeps the
+# model allowlist enforced when the Nostr fetch of it fails; ledger MUTXO-RR-25.
+COPY patches /patches
+
 ENV BUN_INSTALL=/usr/local/bun
 ENV BUN_INSTALL_BIN=/usr/local/bin
 
@@ -27,6 +33,8 @@ WORKDIR /src
 RUN git clone https://github.com/Routstr/routstrd-remote.git . \
     && git checkout --detach "${ROUTSTRD_REMOTE_SHA}" \
     && test "$(git rev-parse HEAD)" = "${ROUTSTRD_REMOTE_SHA}" \
+    && git apply --whitespace=error /patches/*.patch \
+    && grep -q routstr_auth_model_cache src/store.ts \
     && bun install --frozen-lockfile --production \
     && rm -rf /src/.git
 

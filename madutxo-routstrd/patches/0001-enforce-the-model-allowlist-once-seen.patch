@@ -1,0 +1,197 @@
+diff --git a/src/proxy.test.ts b/src/proxy.test.ts
+index 6a70211..b76b9d9 100644
+--- a/src/proxy.test.ts
++++ b/src/proxy.test.ts
+@@ -725,6 +725,22 @@ describe("Model Allowlist Enforcement (AUTH-001)", () => {
+       expect(upstream.calls).toHaveLength(0);
+     });
+ 
++    it("keeps enforcing the last seen list after the live row is cleared", async () => {
++      // First read caches the reviewed list.
++      proxy = new AuthProxy(makeConfig(tmp.dbPath));
++      expect((await proxy.handle(request({ "x-api-key": TEST_API_KEY }, "blocked-model"))).status).toBe(403);
++      proxy.close();
++
++      // A relay outage empties the daemon's row; the cache must still enforce.
++      const db = new Database(tmp.dbPath);
++      db.run("DELETE FROM sdk_storage WHERE key = 'routstr21Models'");
++      db.close();
++
++      proxy = new AuthProxy(makeConfig(tmp.dbPath));
++      expect((await proxy.handle(request({ "x-api-key": TEST_API_KEY }, "blocked-model"))).status).toBe(403);
++      expect((await proxy.handle(request({ "x-api-key": TEST_API_KEY }, TEST_MODELS[0]!))).status).toBe(200);
++    });
++
+     it("does not grant wallet, daemon-control or client-management access", async () => {
+       proxy = new AuthProxy(makeConfig(tmp.dbPath));
+       for (const path of ["/wallet/balance", "/wallet/send/cashu", "/stop", "/providers", "/clients/add"]) {
+@@ -879,7 +895,7 @@ describe("Model Allowlist Enforcement (AUTH-001)", () => {
+     });
+   });
+ 
+-  // --- Fail-open behavior ---
++  // --- Fail-open on a list that has never been seen ---
+ 
+   describe("fail-open on empty allowlist", () => {
+     it("allows all models when DB allowlist is empty", async () => {
+diff --git a/src/proxy.ts b/src/proxy.ts
+index c885949..5d4d6a3 100644
+--- a/src/proxy.ts
++++ b/src/proxy.ts
+@@ -469,9 +469,11 @@ export class AuthProxy {
+    * Behavior:
+    * - Skips if allowlist enforcement is disabled via config.
+    * - Skips non-POST requests or requests without a body.
+-   * - Reads the allowlist from the shared DB.
+-   * - Fails open (allows all) if the allowlist is empty — the daemon may not
+-   *   have bootstrapped the model list yet.
++   * - Reads the allowlist from the shared DB, including the gatekeeper's cache
++   *   of the last list it saw.
++   * - Fails open (allows all) only if the list has never been seen — the daemon
++   *   has not bootstrapped it yet. Once a list has been seen it keeps being
++   *   enforced, so a relay outage no longer re-opens every served model.
+    * - Skips if the body isn't valid JSON or has no `model` field.
+    */
+   private checkModelAllowlist(
+diff --git a/src/store.test.ts b/src/store.test.ts
+index 4e42691..bc71db8 100644
+--- a/src/store.test.ts
++++ b/src/store.test.ts
+@@ -476,3 +476,56 @@ describe("AuthStore monthly usage", () => {
+     store.close();
+   });
+ });
++
++describe("AuthStore model allowlist cache", () => {
++  /** DB with the sdk_storage table the daemon writes the allowlist into. */
++  function modelsDb(value?: string) {
++    const dbPath = tmpDbPath();
++    const db = new Database(dbPath);
++    db.run("CREATE TABLE sdk_storage (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
++    if (value !== undefined) {
++      db.run("INSERT INTO sdk_storage (key, value) VALUES ('routstr21Models', ?)", [value]);
++    }
++    db.close();
++    return dbPath;
++  }
++
++  it("returns the live list and mirrors it into the cache", () => {
++    const store = new AuthStore(modelsDb(JSON.stringify(["a", "b"])));
++    expect(store.getRoutstr21Models()).toEqual(["a", "b"]);
++    store.close();
++
++    // The list is only fetched from Nostr, so the second read is a hit on the cache.
++    const reopened = new AuthStore(modelsDb());
++    expect(reopened.getRoutstr21Models()).toEqual(["a", "b"]);
++    reopened.close();
++  });
++
++  it("keeps enforcing the last seen list when the live row empties", () => {
++    const dbPath = modelsDb(JSON.stringify(["a"]));
++    const store = new AuthStore(dbPath);
++    store.getRoutstr21Models();
++    store.close();
++
++    const db = new Database(dbPath);
++    db.run("DELETE FROM sdk_storage WHERE key = 'routstr21Models'");
++    db.close();
++
++    const reopened = new AuthStore(dbPath);
++    expect(reopened.getRoutstr21Models()).toEqual(["a"]);
++    reopened.close();
++  });
++
++  it("is empty only when the list has never been seen", () => {
++    const store = new AuthStore(modelsDb());
++    expect(store.getRoutstr21Models()).toEqual([]);
++    store.close();
++  });
++
++  it("ignores unparseable values in both places", () => {
++    const dbPath = modelsDb("not json");
++    const store = new AuthStore(dbPath);
++    expect(store.getRoutstr21Models()).toEqual([]);
++    store.close();
++  });
++});
+diff --git a/src/store.ts b/src/store.ts
+index 794c2a1..74d9c03 100644
+--- a/src/store.ts
++++ b/src/store.ts
+@@ -115,6 +115,16 @@ export class AuthStore {
+         )
+       `);
+ 
++      // Cache of the last model allowlist this node saw. Keep it here rather
++      // than in sdk_storage so a daemon-side clear cannot lose it.
++      this.db.run(`
++        CREATE TABLE IF NOT EXISTS routstr_auth_model_cache (
++          id INTEGER PRIMARY KEY CHECK (id = 1),
++          models TEXT NOT NULL,
++          updated_at INTEGER NOT NULL
++        )
++      `);
++
+       // Migrate: add name column if it doesn't exist (older DBs won't have it).
+       const cols = this.db
+         .query("PRAGMA table_info(routstr_auth_npubs)")
+@@ -285,10 +295,23 @@ export class AuthStore {
+    * Read the Routstr 21 model allowlist from the shared sdk_storage table.
+    *
+    * The daemon's SDK populates this on startup/refresh by fetching kind 38423
+-   * Nostr events. Returns an empty array if the key is missing or unparseable
+-   * — callers should fail-open in that case (daemon hasn't bootstrapped yet).
++   * Nostr events. Every non-empty read is mirrored into a gatekeeper-owned
++   * cache, and an empty or unparseable read falls back to that cache: the list
++   * is fetched from a relay, so without the cache a failed fetch (or a fresh
++   * volume on a node that has run for months) would silently allow every model
++   * the node serves instead of the reviewed set. An empty array therefore means
++   * "never seen", which is the only case the caller still fails open.
+    */
+   getRoutstr21Models(): string[] {
++    const live = this.readRoutstr21Models();
++    if (live.length > 0) {
++      this.cacheRoutstr21Models(live);
++      return live;
++    }
++    return this.readCachedRoutstr21Models();
++  }
++
++  private readRoutstr21Models(): string[] {
+     const row = this.db
+       .query("SELECT value FROM sdk_storage WHERE key = 'routstr21Models'")
+       .get() as { value: string } | null;
+@@ -301,6 +324,33 @@ export class AuthStore {
+     }
+   }
+ 
++  private readCachedRoutstr21Models(): string[] {
++    const row = this.db
++      .query("SELECT models FROM routstr_auth_model_cache WHERE id = 1")
++      .get() as { models: string } | null;
++    if (!row?.models) return [];
++    try {
++      const parsed = JSON.parse(row.models);
++      return Array.isArray(parsed) ? parsed : [];
++    } catch {
++      return [];
++    }
++  }
++
++  private cacheRoutstr21Models(models: string[]): void {
++    const serialised = JSON.stringify(models);
++    const current = this.db
++      .query("SELECT models FROM routstr_auth_model_cache WHERE id = 1")
++      .get() as { models: string } | null;
++    if (current?.models === serialised) return;
++    this.db.run(
++      "INSERT INTO routstr_auth_model_cache (id, models, updated_at) VALUES (1, ?, ?) " +
++        "ON CONFLICT(id) DO UPDATE SET models = excluded.models, updated_at = excluded.updated_at",
++      serialised,
++      Math.floor(Date.now() / 1000),
++    );
++  }
++
+   listNpubs(role?: NpubRole): NpubEntry[] {
+     const where = role ? " WHERE role = ?" : "";
+     const params = role ? [role] : [];
