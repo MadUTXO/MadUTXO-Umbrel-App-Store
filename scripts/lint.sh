@@ -721,6 +721,22 @@ if ! grep -qE '^[[:space:]]*limit_conn conn_per_client ' "$ROUTSTRD_NGINX" \
 fi
 echo "✓ routstrd limits applied to the gatekeeper location"
 
+# A duplicate Authorization/x-api-key header is comma-joined by nginx and the
+# gatekeeper then matches nothing, so the first value has to be forwarded
+# explicitly. Deleting either map silently breaks clients that send one twice.
+if ! grep -qE '^[[:space:]]*map[[:space:]]+\$http_authorization[[:space:]]+\$auth_single' "$ROUTSTRD_NGINX" \
+   || ! grep -qE '^[[:space:]]*map[[:space:]]+\$http_x_api_key[[:space:]]+\$key_single' "$ROUTSTRD_NGINX"; then
+  echo "FAIL: routstrd nginx must split duplicated auth headers"
+  exit 1
+fi
+for header in 'Authorization \$auth_single' 'X-Api-Key \$key_single'; do
+  if ! grep -qE "^[[:space:]]*proxy_set_header[[:space:]]+${header};" "$ROUTSTRD_NGINX"; then
+    echo "FAIL: routstrd nginx must forward the split ${header%% *} value"
+    exit 1
+  fi
+done
+echo "✓ routstrd forwards the first auth header value"
+
 echo "--- rustdesk-server checks ---"
 RUSTDESK_COMPOSE="$ROOT/madutxo-rustdesk-server/docker-compose.yml"
 RUSTDESK_APP="$ROOT/madutxo-rustdesk-server/umbrel-app.yml"
