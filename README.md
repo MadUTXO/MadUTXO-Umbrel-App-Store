@@ -45,6 +45,12 @@ AGPL apps are run as separate services; the packaging files here are MIT.
 - Updates keep app data. The store ships digest-pinned images; an update is an explicit version bump.
 - Rollback: keep a copy of the store or the previous image digest before updating, reinstall that version, and restore its data from a backup if the update migrated it. Electrs and LibreTranslate reuse their index/data across versions; Routstrd wallet migrations are forward-only, so restore the matching backup.
 
+## For maintainers
+
+The audit runbook, image pin inventory, lessons and security ledger live in the maintainer workspace, outside this repository, under `docs/`, `reports/` and `tools/`. Paths named in code comments and in `SECURITY.md` refer to that workspace.
+
+`AGENTS.md` in this repository states the change rules that apply here.
+
 ## Need Help?
 
 Open an issue here if something isn't working or you have questions.

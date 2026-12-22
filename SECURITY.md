@@ -16,5 +16,5 @@ Not in scope: umbrelOS itself, the Umbrel app store, upstream projects' own infr
 ## Handling
 
 - Acknowledgement is best effort; this is a volunteer community store with no bounty.
-- Fixes ship as a new version through the normal release flow and are recorded in `reports/madutxo/security-findings.md`.
+- Fixes ship as a new version through the normal release flow and are recorded in the maintainer audit ledger, `reports/madutxo/security-findings.md`. That ledger and the `docs/` material beside it live in the maintainer workspace, outside this repository.
 - Status vocabulary: `confirmed affected` · `potentially affected` · `not affected by this vulnerability` · `fixed` (verified) · `unknown — verification required`.
