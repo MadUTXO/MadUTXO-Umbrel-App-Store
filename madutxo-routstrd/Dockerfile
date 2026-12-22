@@ -172,6 +172,7 @@ COPY supervisord.conf /etc/supervisor/supervisord.conf
 COPY router/nginx.conf /etc/nginx/nginx.conf
 
 RUN chmod 0755 /entrypoint.sh /terminal.sh \
+    && nginx -t \
     && mkdir -p /data/home \
     && chown -R 1000:1000 /data
 
