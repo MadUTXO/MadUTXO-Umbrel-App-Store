@@ -1,0 +1,4 @@
+# A patch file carries upstream context lines verbatim, so its blank context
+# lines legitimately end in a space. Do not let `git diff --check` (and the
+# pre-push hook) reject them.
+*.patch -whitespace
