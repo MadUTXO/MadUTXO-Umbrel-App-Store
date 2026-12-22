@@ -33,6 +33,13 @@ services:
     tmpfs:
       - /tmp:size=512m
       - /run:size=16m
+    # nginx and all four supervised programs write to the container log; the
+    # Docker default is unbounded, so a chatty client could fill the host disk.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     expose:
       - "3066"
     healthcheck:
