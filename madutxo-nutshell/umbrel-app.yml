@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-nutshell
 category: bitcoin
 name: NutShell Mint
-version: "0.22.1-18"
+version: "0.22.1-19"
 tagline: Self-hosted Cashu mint on your Umbrel Lightning node
 description: >-
   NutShell is a Cashu mint: it issues Chaumian ecash backed by Bitcoin on your
@@ -39,6 +39,13 @@ description: >-
   Rotating the mint's onion address breaks every wallet URL, so do not rotate
   it.
 releaseNotes: >-
+  0.22.1-19:
+  - The start-up helper that sets up the mint's Lightning permissions has been
+    rebuilt without test-only database helpers and with two libraries moved to
+    their fixed releases, clearing the HIGH dependency findings from the last
+    scan. The mint image, data and settings are unchanged.
+
+
   0.22.1-18:
   - The helper that sets up the mint's Lightning permissions at start-up now
     uses an image built for it from the LND source. It leaves out the old

@@ -1128,6 +1128,10 @@ if ! grep -q '7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2' 
   echo "FAIL: scan-nutshell.yml missing the lnd-bakery digest"
   exit 1
 fi
+if ! grep -A8 'Trivy scan lnd bakery' "$ROOT/.github/workflows/scan-nutshell.yml" | grep -Fq "severity: 'CRITICAL,HIGH'"; then
+  echo "FAIL: scan-nutshell.yml must gate the lnd-bakery at CRITICAL,HIGH (NS-26)"
+  exit 1
+fi
 if ! grep -q '^FROM cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e$' "$NUTSHELL_DOCKERFILE"; then
   echo "FAIL: nutshell Dockerfile base is not the pinned 0.22.1 digest"
   exit 1
@@ -1153,7 +1157,7 @@ fi
 # The bakery sidecar is self-built (0.22.1-18) so kvdb_etcd and with it
 # grpc-gateway v1.16.0 (CVE-2026-37236) stay out of the image. Guard the
 # invariants that make that true.
-if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2' "$NUTSHELL_BAKERY_BUILD"; then
+if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-3' "$NUTSHELL_BAKERY_BUILD"; then
   echo "FAIL: build-lnd-bakery.yml missing the bakery image tag"
   exit 1
 fi
@@ -1183,6 +1187,29 @@ if grep -E '^ARG LND_BUILD_TAGS=' "$NUTSHELL_BAKERY_DOCKERFILE" | grep -Fq 'kvdb
 fi
 if ! grep -E '^ARG LND_BUILD_TAGS=' "$NUTSHELL_BAKERY_DOCKERFILE" | grep -Fq 'kvdb_sqlite'; then
   echo "FAIL: lnd-bakery Dockerfile must keep kvdb_sqlite; lnd needs a local DB"
+  exit 1
+fi
+if grep -E '^ARG LND_BUILD_TAGS=' "$NUTSHELL_BAKERY_DOCKERFILE" | grep -Fq 'kvdb_postgres'; then
+  echo "FAIL: lnd-bakery Dockerfile must not compile with kvdb_postgres (it pulls embedded-postgres test helpers)"
+  exit 1
+fi
+if ! grep -Fq -- '-replace=github.com/lightningnetwork/lnd/sqldb=./sqldb' "$NUTSHELL_BAKERY_DOCKERFILE" \
+  || ! grep -Fq -- '-replace=github.com/lightningnetwork/lnd/sqldb/v2=./sqldb/v2' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must build the in-tree sqldb modules from the verified LND source"
+  exit 1
+fi
+if ! grep -Fq 'rm sqldb/postgres_fixture.go sqldb/v2/postgres_fixture.go' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must remove the test-only Postgres fixtures before building"
+  exit 1
+fi
+if ! grep -Fq 'github.com/klauspost/compress@v1.20.2' "$NUTSHELL_BAKERY_DOCKERFILE" \
+  || ! grep -Fq 'google.golang.org/grpc@v1.83.2' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must pin the fixed compress and grpc releases (NS-26)"
+  exit 1
+fi
+if ! grep -Fq 'go version -m' "$NUTSHELL_BAKERY_DOCKERFILE" \
+  || ! grep -Fq 'jackc/pgproto3/v2' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must assert the forbidden dependencies stay out of both binaries"
   exit 1
 fi
 if grep -Fq 'grpc-gateway/v1' "$NUTSHELL_BAKERY_DOCKERFILE"; then
