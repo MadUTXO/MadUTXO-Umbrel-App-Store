@@ -950,6 +950,8 @@ NUTSHELL_LAUNCHER="$ROOT/madutxo-nutshell/hooks/run-mint.py"
 NUTSHELL_BAKERY="$ROOT/madutxo-nutshell/hooks/bakery.sh"
 NUTSHELL_DOCKERFILE="$ROOT/madutxo-nutshell/Dockerfile"
 NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
+NUTSHELL_BAKERY_BUILD="$ROOT/.github/workflows/build-lnd-bakery.yml"
+NUTSHELL_BAKERY_DOCKERFILE="$ROOT/madutxo-nutshell/lnd-bakery/Dockerfile"
 [ -f "$NUTSHELL_COMPOSE" ] || { echo "FAIL: nutshell compose missing"; exit 1; }
 [ -f "$NUTSHELL_APP" ] || { echo "FAIL: nutshell manifest missing"; exit 1; }
 [ -x "$NUTSHELL_HOOK" ] || { echo "FAIL: nutshell hooks/pre-start missing or not executable"; exit 1; }
@@ -958,6 +960,8 @@ NUTSHELL_BUILD="$ROOT/.github/workflows/build-nutshell.yml"
 [ -s "$NUTSHELL_BAKERY" ] || { echo "FAIL: nutshell hooks/bakery.sh missing"; exit 1; }
 [ -s "$NUTSHELL_DOCKERFILE" ] || { echo "FAIL: nutshell Dockerfile missing"; exit 1; }
 [ -s "$NUTSHELL_BUILD" ] || { echo "FAIL: build-nutshell.yml missing"; exit 1; }
+[ -s "$NUTSHELL_BAKERY_BUILD" ] || { echo "FAIL: build-lnd-bakery.yml missing"; exit 1; }
+[ -s "$NUTSHELL_BAKERY_DOCKERFILE" ] || { echo "FAIL: lnd-bakery Dockerfile missing"; exit 1; }
 
 NUTSHELL_IMAGE=$(yq eval '.services.mint.image' "$NUTSHELL_COMPOSE")
 NUTSHELL_BAKERY_IMAGE=$(yq eval '.services.macaroon_bakery.image' "$NUTSHELL_COMPOSE")
@@ -966,8 +970,8 @@ case "$NUTSHELL_IMAGE" in
   *) echo "FAIL: nutshell image must be the pinned hardened 0.22.1-2 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
 esac
 case "$NUTSHELL_BAKERY_IMAGE" in
-  lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9) ;;
-  *) echo "FAIL: nutshell bakery image must be the pinned lnd 0.21.8 digest, got $NUTSHELL_BAKERY_IMAGE"; exit 1 ;;
+  ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2@sha256:7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2) ;;
+  *) echo "FAIL: nutshell bakery image must be the pinned lnd-bakery 0.22.0-beta-2 digest, got $NUTSHELL_BAKERY_IMAGE"; exit 1 ;;
 esac
 echo "✓ nutshell and bakery images pinned"
 
@@ -1120,8 +1124,8 @@ if ! grep -q 'd84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369' 
   echo "FAIL: scan-nutshell.yml missing the hardened nutshell digest"
   exit 1
 fi
-if ! grep -q 'f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9' "$ROOT/.github/workflows/scan-nutshell.yml"; then
-  echo "FAIL: scan-nutshell.yml missing the lnd bakery digest"
+if ! grep -q '7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+  echo "FAIL: scan-nutshell.yml missing the lnd-bakery digest"
   exit 1
 fi
 if ! grep -q '^FROM cashubtc/nutshell:0.22.1@sha256:05b536e0e3d6beee75417ece319a3f89a687d34cfb3cc12c6b19d253104b450e$' "$NUTSHELL_DOCKERFILE"; then
@@ -1144,6 +1148,65 @@ if ! grep -Fq 'ghcr.io/madutxo/nutshell:0.22.1-2' "$NUTSHELL_BUILD"; then
 fi
 if ! grep -Fq 'v2/madutxo/nutshell/manifests/' "$NUTSHELL_BUILD"; then
   echo "FAIL: build-nutshell.yml missing the anonymous public pull check"
+  exit 1
+fi
+# The bakery sidecar is self-built (0.22.1-18) so kvdb_etcd and with it
+# grpc-gateway v1.16.0 (CVE-2026-37236) stay out of the image. Guard the
+# invariants that make that true.
+if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2' "$NUTSHELL_BAKERY_BUILD"; then
+  echo "FAIL: build-lnd-bakery.yml missing the bakery image tag"
+  exit 1
+fi
+if ! grep -Fq 'v2/madutxo/lnd-bakery/manifests/' "$NUTSHELL_BAKERY_BUILD"; then
+  echo "FAIL: build-lnd-bakery.yml missing the anonymous public pull check"
+  exit 1
+fi
+if ! grep -Fq 'secrets.GHCR_PAT' "$NUTSHELL_BAKERY_BUILD"; then
+  echo "FAIL: build-lnd-bakery.yml must push with GHCR_PAT"
+  exit 1
+fi
+if ! grep -Fq "paths:" "$NUTSHELL_BAKERY_BUILD" || ! grep -Fq "madutxo-nutshell/lnd-bakery/Dockerfile" "$NUTSHELL_BAKERY_BUILD"; then
+  echo "FAIL: build-lnd-bakery.yml must trigger on the bakery Dockerfile only"
+  exit 1
+fi
+if ! grep -Fq 'LND_SOURCE_SHA256=3cbedecf548640aeefd30932eef02e6c70dab021378417dc6b2e172bee53a648' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must pin the LND source archive sha256"
+  exit 1
+fi
+if ! grep -Fq 'sha256sum -c -' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must verify the LND source archive"
+  exit 1
+fi
+if grep -E '^ARG LND_BUILD_TAGS=' "$NUTSHELL_BAKERY_DOCKERFILE" | grep -Fq 'kvdb_etcd'; then
+  echo "FAIL: lnd-bakery Dockerfile must not compile with kvdb_etcd (it pulls etcd and grpc-gateway v1)"
+  exit 1
+fi
+if ! grep -E '^ARG LND_BUILD_TAGS=' "$NUTSHELL_BAKERY_DOCKERFILE" | grep -Fq 'kvdb_sqlite'; then
+  echo "FAIL: lnd-bakery Dockerfile must keep kvdb_sqlite; lnd needs a local DB"
+  exit 1
+fi
+if grep -Fq 'grpc-gateway/v1' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must not reference grpc-gateway v1"
+  exit 1
+fi
+if ! grep -Fq 'USER 1000:1000' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must run as 1000:1000"
+  exit 1
+fi
+if ! grep -Fq 'COPY --from=build /out/lncli /bin/lncli' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must ship /bin/lncli for bakery.sh"
+  exit 1
+fi
+if ! grep -Fq 'apk upgrade --no-cache' "$NUTSHELL_BAKERY_DOCKERFILE"; then
+  echo "FAIL: lnd-bakery Dockerfile must upgrade the Alpine base packages at build"
+  exit 1
+fi
+if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2' "$NUTSHELL_COMPOSE"; then
+  echo "FAIL: compose must pin the self-built lnd-bakery image, not lightninglabs/lnd"
+  exit 1
+fi
+if grep -Fq 'lightninglabs/lnd' "$NUTSHELL_COMPOSE"; then
+  echo "FAIL: compose must not run the upstream lightninglabs/lnd sidecar"
   exit 1
 fi
 

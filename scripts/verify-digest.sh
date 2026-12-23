@@ -11,7 +11,7 @@ ONIONATOR_BASE=$(grep -E '^FROM golang:' "$ROOT/madutxo-onionator/Dockerfile" | 
 NUTSHELL_COMPOSE="$ROOT/madutxo-nutshell/docker-compose.yml"
 NUTSHELL_APP="$ROOT/madutxo-nutshell/umbrel-app.yml"
 NUTSHELL_IMAGE=$(grep -E "image: ghcr.io/madutxo/nutshell:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
-NUTSHELL_BAKERY_IMAGE=$(grep -E "image: lightninglabs/lnd:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
+NUTSHELL_BAKERY_IMAGE=$(grep -E "image: ghcr.io/madutxo/lnd-bakery:" "$NUTSHELL_COMPOSE" | head -n1 | awk '{print $2}' | tr -d '"')
 
 echo "Verifying digest pin for madutxo-liquid-electrs..."
 
@@ -245,6 +245,17 @@ case "$NUTSHELL_BAKERY_IMAGE" in
 esac
 if echo "$NUTSHELL_BAKERY_IMAGE" | grep -q ":latest"; then echo "FAIL: nutshell bakery image uses latest"; exit 1; fi
 echo "✓ nutshell bakery image not latest"
+case "$NUTSHELL_BAKERY_IMAGE" in
+  *@sha256:0000000000000000000000000000000000000000000000000000000000000000)
+    echo "FAIL: nutshell bakery image uses the unpublished placeholder digest; publish the image and pin the real manifest-list digest";
+    exit 1 ;;
+esac
+NUTSHELL_BAKERY_TAG=$(echo "$NUTSHELL_BAKERY_IMAGE" | sed -n 's/.*lnd-bakery:\(.*\)@.*/\1/p')
+echo "nutshell bakery image tag: $NUTSHELL_BAKERY_TAG"
+case "$NUTSHELL_BAKERY_TAG" in
+  0.22.0-beta-*) echo "✓ nutshell bakery image tag stays on the LND 0.22.0 beta series" ;;
+  *) echo "FAIL: nutshell bakery image tag must stay on the LND 0.22.0 beta series"; exit 1 ;;
+esac
 
 echo "--- rustdesk-server digest ---"
 RUSTDESK_COMPOSE="$ROOT/madutxo-rustdesk-server/docker-compose.yml"

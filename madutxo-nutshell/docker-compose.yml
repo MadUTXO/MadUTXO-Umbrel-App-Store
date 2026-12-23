@@ -25,7 +25,7 @@ services:
         max-file: "3"
 
   macaroon_bakery:
-    image: lightninglabs/lnd:v0.21.8-beta@sha256:f17b2944b1b76396cccbe58feac469b6cefb5f407557ac77f0880f136fb935f9
+    image: ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2@sha256:7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2
     user: "1000:1000"
     restart: on-failure
     security_opt:
