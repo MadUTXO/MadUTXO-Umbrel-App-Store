@@ -37,7 +37,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.22.0-beta-1
+      - name: Build and push 0.22.0-beta-2
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -46,31 +46,40 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/lnd-bakery:0.22.0-beta-1
+            ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2
           labels: |
             org.opencontainers.image.title=lnd-bakery
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
-            org.opencontainers.image.version=0.22.0-beta-1
+            org.opencontainers.image.version=0.22.0-beta-2
           cache-from: type=gha
           cache-to: type=gha,mode=max
           provenance: true
 
       - name: Report image digest
-        run: echo "lnd-bakery:0.22.0-beta-1 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "lnd-bakery:0.22.0-beta-2 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # Public visibility is proven by the strict scan's anonymous pull, not
-      # here: a new GHCR package starts private until the owner flips it in the
-      # browser, so this build must not fail before that step.
+      # Store rule: the published package must be pullable without credentials.
+      # The token endpoint answers 200 even for a private package, so the check
+      # is the second call: an anonymous token, then a manifest read with it.
+      - name: Verify anonymous pull
+        run: |
+          token="$(curl -fsS 'https://ghcr.io/token?scope=repository:madutxo/lnd-bakery:pull&service=ghcr.io' | sed -E 's/.*"token":"([^"]+)".*/\1/')"
+          code="$(curl -sS -o /dev/null -w '%{http_code}' \
+            -H "Authorization: Bearer $token" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json' --max-time 20 \
+            'https://ghcr.io/v2/madutxo/lnd-bakery/manifests/0.22.0-beta-2')"
+          echo "anonymous manifest pull: $code"
+          test "$code" = 200
 
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
-          image: ghcr.io/madutxo/lnd-bakery:0.22.0-beta-1
+          image: ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2
 
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-1'
+          image-ref: 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'

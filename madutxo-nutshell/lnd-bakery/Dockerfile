@@ -34,14 +34,15 @@ RUN set -eu; \
 
 FROM alpine:3.25@sha256:deacde40308b959536d03736c06b3d40e090189155a25fe244ec5c606cf9dc2e
 
-RUN apk add --no-cache ca-certificates
+RUN apk upgrade --no-cache \
+ && apk add --no-cache ca-certificates
 
 COPY --from=build /out/lnd /bin/lnd
 COPY --from=build /out/lncli /bin/lncli
 
 LABEL org.opencontainers.image.title=lnd-bakery
 LABEL org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
-LABEL org.opencontainers.image.version=0.22.0-beta-1
+LABEL org.opencontainers.image.version=0.22.0-beta-2
 
 USER 1000:1000
 ENTRYPOINT ["/bin/lnd"]
