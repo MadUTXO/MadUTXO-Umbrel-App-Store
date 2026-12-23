@@ -52,7 +52,7 @@ jobs:
       - name: Trivy scan lnd bakery
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2@sha256:7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2'
+          image-ref: 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-3@sha256:33a7246e993de79bdb16442481693a505947fa06ef18e5926aafeebd9d05a726'
           format: 'table'
           severity: 'CRITICAL,HIGH'
           ignore-unfixed: false

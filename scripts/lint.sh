@@ -970,8 +970,8 @@ case "$NUTSHELL_IMAGE" in
   *) echo "FAIL: nutshell image must be the pinned hardened 0.22.1-2 digest, got $NUTSHELL_IMAGE"; exit 1 ;;
 esac
 case "$NUTSHELL_BAKERY_IMAGE" in
-  ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2@sha256:7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2) ;;
-  *) echo "FAIL: nutshell bakery image must be the pinned lnd-bakery 0.22.0-beta-2 digest, got $NUTSHELL_BAKERY_IMAGE"; exit 1 ;;
+  ghcr.io/madutxo/lnd-bakery:0.22.0-beta-3@sha256:33a7246e993de79bdb16442481693a505947fa06ef18e5926aafeebd9d05a726) ;;
+  *) echo "FAIL: nutshell bakery image must be the pinned lnd-bakery 0.22.0-beta-3 digest, got $NUTSHELL_BAKERY_IMAGE"; exit 1 ;;
 esac
 echo "✓ nutshell and bakery images pinned"
 
@@ -1124,7 +1124,7 @@ if ! grep -q 'd84c8487b076c8561bc4014724807fff1038bf90f10df5f0bef55e4a0b1c0369' 
   echo "FAIL: scan-nutshell.yml missing the hardened nutshell digest"
   exit 1
 fi
-if ! grep -q '7b8bcb9c3aeb4cd041f3b81dacdf71bf3e57bd01021d47e61446b1dc3ccd39d2' "$ROOT/.github/workflows/scan-nutshell.yml"; then
+if ! grep -q '33a7246e993de79bdb16442481693a505947fa06ef18e5926aafeebd9d05a726' "$ROOT/.github/workflows/scan-nutshell.yml"; then
   echo "FAIL: scan-nutshell.yml missing the lnd-bakery digest"
   exit 1
 fi
@@ -1154,9 +1154,10 @@ if ! grep -Fq 'v2/madutxo/nutshell/manifests/' "$NUTSHELL_BUILD"; then
   echo "FAIL: build-nutshell.yml missing the anonymous public pull check"
   exit 1
 fi
-# The bakery sidecar is self-built (0.22.1-18) so kvdb_etcd and with it
-# grpc-gateway v1.16.0 (CVE-2026-37236) stay out of the image. Guard the
-# invariants that make that true.
+# The bakery sidecar is self-built (0.22.1-19) so kvdb_etcd and with it
+# grpc-gateway v1.16.0 (CVE-2026-37236) stay out of the image, and the
+# test-only Postgres helpers plus two vulnerable pins stay out (NS-26). Guard
+# the invariants that make that true.
 if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-3' "$NUTSHELL_BAKERY_BUILD"; then
   echo "FAIL: build-lnd-bakery.yml missing the bakery image tag"
   exit 1
@@ -1228,7 +1229,7 @@ if ! grep -Fq 'apk upgrade --no-cache' "$NUTSHELL_BAKERY_DOCKERFILE"; then
   echo "FAIL: lnd-bakery Dockerfile must upgrade the Alpine base packages at build"
   exit 1
 fi
-if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-2' "$NUTSHELL_COMPOSE"; then
+if ! grep -Fq 'ghcr.io/madutxo/lnd-bakery:0.22.0-beta-3' "$NUTSHELL_COMPOSE"; then
   echo "FAIL: compose must pin the self-built lnd-bakery image, not lightninglabs/lnd"
   exit 1
 fi
