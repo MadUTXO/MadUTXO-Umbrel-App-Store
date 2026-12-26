@@ -4,7 +4,7 @@ storage:
   dataRoot: data
 category: networking
 name: TorLink
-version: "1.11.20"
+version: "1.11.21"
 tagline: A sleek, zero-setup torrent finder and downloader in your browser terminal
 description: >-
   TorLink is a sleek, zero-setup torrent finder and downloader that lives in
@@ -43,6 +43,14 @@ description: >-
     inside a magnet or torrent also use Tor.
 
 releaseNotes: >-
+  1.11.21:
+  - Upstream updated to torlink v1.13.0. TorLink now announces itself by
+    name to trackers and other clients, the list mouse wheel scrolls again,
+    PgUp/PgDn and Home/End work in every list, and the interface redraws
+    faster over long sessions. The seasonal splash snow is smoother, and the
+    serve API's GET /downloads reports each torrent's total size and how much
+    has arrived. The Tor search proxy, opt-in seeding and paused-on-start
+    behaviour are unchanged.
   1.11.20:
   - Searches now go through Tor. A small bundled Tor client sidecar sends
     source searches, your own indexers and .torrent files through the Tor
