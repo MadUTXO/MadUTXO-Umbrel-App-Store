@@ -2,7 +2,7 @@ manifestVersion: 1
 id: madutxo-liquid-electrs
 category: bitcoin
 name: Electrs Liquid
-version: "1.0.9"
+version: "1.0.10"
 tagline: Personal Electrum server for the Liquid Network
 description: >-
   Run your personal Electrum server for the Liquid Network and connect your
@@ -42,6 +42,11 @@ description: >-
 
 
 releaseNotes: >-
+  1.0.10:
+  - Updated the Electrs engine to the current pinned new-index revision.
+    The bundled Elements library moves to 0.26.2, and a malformed
+    confidential address now returns a bad-request error instead of being
+    accepted. No index, database, port or configuration changes.
   1.0.9:
   - Updated the Electrs engine to the current pinned new-index revision.
     Mempool replacements are now reconciled before insertion, including the

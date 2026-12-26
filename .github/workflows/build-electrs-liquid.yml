@@ -45,7 +45,7 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GHCR_PAT }}
 
-      - name: Build and push 0.6.14
+      - name: Build and push 0.6.15
         id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
         with:
@@ -54,12 +54,12 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
-            ghcr.io/madutxo/electrs-liquid:0.6.14
+            ghcr.io/madutxo/electrs-liquid:0.6.15
           labels: |
             org.opencontainers.image.title=electrs-liquid
             org.opencontainers.image.source=https://github.com/MadUTXO/MadUTXO-Umbrel-App-Store
-            org.opencontainers.image.revision=c99cc83c358b7257f41c1e6f514d8652a06b6e06
-            org.opencontainers.image.version=0.6.14
+            org.opencontainers.image.revision=251e99dbc49be93ca61fbc2541d7219374a3cf80
+            org.opencontainers.image.version=0.6.15
           cache-from: type=gha
           cache-to: type=gha,mode=max
           # Attach a build provenance attestation (SLSA) so the published image
@@ -68,17 +68,17 @@ jobs:
           provenance: true
 
       - name: Report image digest
-        run: echo "electrs-liquid:0.6.14 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: echo "electrs-liquid:0.6.15 digest = ${{ steps.build.outputs.digest }}" | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Generate SBOM
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         with:
-          image: ghcr.io/madutxo/electrs-liquid:0.6.14
+          image: ghcr.io/madutxo/electrs-liquid:0.6.15
 
       - name: Run Trivy vulnerability scan
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.14'
+          image-ref: 'ghcr.io/madutxo/electrs-liquid:0.6.15'
           format: 'sarif'
           output: 'trivy-results.sarif'
           severity: 'CRITICAL,HIGH'

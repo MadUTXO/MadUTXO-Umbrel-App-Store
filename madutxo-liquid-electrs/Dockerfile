@@ -10,7 +10,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 WORKDIR /build
 
 # Pinned Blockstream electrs new-index (deterministic, not branch)
-ARG ELECTRS_SHA=c99cc83c358b7257f41c1e6f514d8652a06b6e06
+ARG ELECTRS_SHA=251e99dbc49be93ca61fbc2541d7219374a3cf80
 RUN git clone --depth 1 https://github.com/Blockstream/electrs.git . \
     && git fetch --depth 1 origin ${ELECTRS_SHA} \
     && git checkout ${ELECTRS_SHA}
@@ -27,8 +27,8 @@ FROM debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d
 LABEL org.opencontainers.image.title="electrs-liquid" \
       org.opencontainers.image.description="Electrum server for Liquid Network — Umbrel community app" \
       org.opencontainers.image.source="https://github.com/Blockstream/electrs" \
-      org.opencontainers.image.revision="c99cc83c358b7257f41c1e6f514d8652a06b6e06" \
-      org.opencontainers.image.version="0.6.14"
+      org.opencontainers.image.revision="251e99dbc49be93ca61fbc2541d7219374a3cf80" \
+      org.opencontainers.image.version="0.6.15"
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libsnappy1v5=1.1.9* \
