@@ -41,7 +41,7 @@ jobs:
       - name: Trivy scan (fail on CRITICAL)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
         with:
-          image-ref: 'ghcr.io/madutxo/torlink:1.11.19@sha256:84aa62f23ae96049cfaf0382477daf403b24992d39feb79a98a8ef035fad8b88'
+          image-ref: 'ghcr.io/madutxo/torlink:1.11.20@sha256:e033fbdf48efb3b98108f7433e3beee7016d9d896ff997f0b3a4ac1362e008ad'
           format: 'table'
           severity: 'CRITICAL'
           ignore-unfixed: false
@@ -52,6 +52,6 @@ jobs:
         uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56
         continue-on-error: true
         with:
-          image: 'ghcr.io/madutxo/torlink:1.11.19@sha256:84aa62f23ae96049cfaf0382477daf403b24992d39feb79a98a8ef035fad8b88'
+          image: 'ghcr.io/madutxo/torlink:1.11.20@sha256:e033fbdf48efb3b98108f7433e3beee7016d9d896ff997f0b3a4ac1362e008ad'
 
 # Touched to force workflow re-registration after the repo recreate.
